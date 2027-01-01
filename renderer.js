@@ -182,9 +182,9 @@ export class Painter{
     let near=[17,28,42][quality],limit=this.range;
     let shadow=casting?this.lightRadius*1.48:0;
     for(let g of this.scenery){
-      // Both junctions sit just outside the short circuit's permanent collision rail.
+      // Both junctions follow the chosen circuit's permanent collision rail.
       // A route change also resets the cached shadow map, including after a retry.
-      if(g.tag==='snowgate'&&k.track.id!==1)continue;
+      if((g.tag==='snowgate'&&k.track.id!==1)||(g.tag==='islandgate'&&k.track.id!==0))continue;
       let cone=g.tag==='cone'||g.tag==='block';
       if(casting){
         if(g.tag==='road'||g.tag==='land'||cone||!isNear(g.c,r,shadow+g.r))continue;

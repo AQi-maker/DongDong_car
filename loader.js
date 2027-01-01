@@ -9,7 +9,8 @@ async function get(name){
    const timeout=new AbortController(),stop=setTimeout(()=>timeout.abort(),45000);
    let bytes;
    try{
-    const rep=await fetch('./data/'+name+'.track?v=5',{signal:timeout.signal,cache:attempt?'reload':'default'});
+    const version=['start','snow','course'].includes(name)?6:5;
+    const rep=await fetch('./data/'+name+'.track?v='+version,{signal:timeout.signal,cache:attempt?'reload':'default'});
     if(!rep.ok)throw Error('HTTP '+rep.status+' · '+name);
     bytes=new Uint8Array(await rep.arrayBuffer());
    }finally{clearTimeout(stop)}

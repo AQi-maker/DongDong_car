@@ -13,7 +13,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="./sheep.svg">
 <link rel="stylesheet" href="./style.css?v=5">
-<link rel="stylesheet" href="./league.css?v=5">
+<link rel="stylesheet" href="./league.css?v=6">
 <script type="importmap">
 {
   "imports": {
@@ -26,14 +26,14 @@
     "./paddock.js": "./paddock.js?v=5",
     "./racing.js": "./racing.js?v=5",
     "./records.js": "./records.js?v=5",
-    "./renderer.js": "./renderer.js?v=5",
+    "./renderer.js": "./renderer.js?v=6",
     "./shaders.js": "./shaders.js?v=5",
     "./sound.js": "./sound.js?v=5",
     "./timing.js": "./timing.js?v=5"
   }
 }
 </script>
-<link rel="modulepreload" href="./renderer.js?v=5">
+<link rel="modulepreload" href="./renderer.js?v=6">
 </head>
 <body data-screen="loading">
 <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -82,6 +82,11 @@
    <div id="routes" role="group" aria-label="赛道">
     <button data-route="0" aria-pressed="true">五岛环游<small>3.94 km</small></button>
     <button data-route="1" aria-pressed="false">雪城短道<small>871 m</small></button>
+   </div>
+   <div id="lapPick" role="group" aria-label="选择比赛长度">
+    <span><svg aria-hidden="true"><use href="#retry"/></svg>圈数</span>
+    <button data-lap-count="1" aria-pressed="true">1 圈</button>
+    <button data-lap-count="3" aria-pressed="false">3 圈</button>
    </div>
    <button class="gold" id="start"><svg class="flag"><use href="#flag"/></svg><span>开始比赛</span><svg class="rush"><use href="#rush"/></svg></button>
    <div id="menuTools">
@@ -148,6 +153,6 @@
  </div>
  <noscript>请在浏览器中开启 JavaScript 来驾驶小车。</noscript>
 </main>
-<script type="module" src="./game.js?v=5"></script>
+<script type="module" src="./game.js?v=6"></script>
 </body>
 </html>

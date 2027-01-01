@@ -235,3 +235,33 @@ body.touch #telemetry{top:28%;bottom:auto;font-size:10px}
  .wallet b{font-size:14px;padding:5px 7px}.wallet em{padding-left:6px;font-size:12px}
  .wallet span{font-size:10.5px}
 }
+
+/* Race length stays visible beside the course selection, including on touch screens. */
+#lapPick{display:grid;grid-template-columns:1.15fr 1fr 1fr;align-items:center;gap:4px;border-radius:16px;padding:4px;margin-top:clamp(7px,1.1vh,13px);font-size:clamp(15px,1.31vw,24px);background:linear-gradient(#0f2b5ee8,#0b2050ed);box-shadow:inset 0 0 0 1px #adc6f772,0 5px 16px #06172d25;backdrop-filter:blur(10px)}
+#lapPick span{display:flex;align-items:center;justify-content:center;gap:.42em;color:#e3efff;font-size:.92em}
+#lapPick span svg{color:#7ee9ff;width:1.1em;height:1.1em}
+#lapPick button{border-radius:12px;font-weight:900;min-height:clamp(37px,5.15dvh,61px);background:#42639d61;letter-spacing:.04em}
+#lapPick button[aria-pressed=true]{color:#093660;background:linear-gradient(165deg,#b4fcff,#66e5fe);box-shadow:inset 0 1px 0 #fffe,0 2px 6px #05183b70}
+@media(hover:hover){#lapPick button[aria-pressed=false]:hover{background:#437ac79c}}
+@media(max-aspect-ratio:1039/1000){
+ #lapPick button{min-height:clamp(36px,5.25dvh,48px)}
+ #courseMenu{bottom:calc(env(safe-area-inset-bottom) + 5.3dvh)}
+}
+@media(max-height:580px) and (min-aspect-ratio:104/100){
+ #lapPick{margin-top:5px;padding:3px;border-radius:12px;font-size:14px}
+ #lapPick button{min-height:clamp(30px,9.6dvh,40px);border-radius:9px}
+ #menu h1{width:min(91%,69dvh);margin:0 auto 1dvh}
+ #start{margin-top:9px}
+}
+@media(max-height:365px) and (min-aspect-ratio:104/100){
+ #menu h1{width:min(84%,55dvh)}
+ #routes button{padding:5px 1px}
+ #menuTools{margin-top:10px}
+ #menuTools button{min-height:33px}
+}
+@media(min-width:581px) and (max-aspect-ratio:1039/1000){
+ #menu h1{top:max(calc(var(--top) + clamp(42px,3.7vw,56px) + 7px),8.5dvh)}
+}
+@media(min-aspect-ratio:104/100) and (max-height:395px){
+ #start .rush{display:none}
+}

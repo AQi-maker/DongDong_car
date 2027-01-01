@@ -10,7 +10,7 @@ import {Replay,read,write,best,demo} from './records.js';
 import {el,svg,display,beatHUD,updateHUD} from './hud.js';
 const game=el('game'),canvas=el('world'),body=document.body;
 const overlay=el('overlay'),sheet=el('sheet'),label=el('title');
-const worker=new Worker('./loader.js?v=5',{type:'module'});
+const worker=new Worker('./loader.js?v=6',{type:'module'});
 const pointer=matchMedia('(pointer:coarse)');
 const prefs={online:true,car:0,route:0,quality:'auto',laps:1,auto:true,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
 prefs.route=+!!prefs.route;prefs.laps=prefs.laps===3?3:1;
@@ -86,7 +86,19 @@ function setKart(){
 function selectCourse(id){
  if(!ready)return;
  prefs.route=id;optionSave();
- for(let e of document.querySelectorAll('[data-route]'))e.setAttribute('aria-pressed',String(+e.dataset.route===id));
+ for(const e of document.querySelectorAll('[data-route]')){
+   const route=+e.dataset.route,m=tracks[route].length*prefs.laps;
+   e.setAttribute('aria-pressed',String(route===id));
+   const distance=m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
+   display(e.querySelector('small'),(prefs.laps===3?'全程 ':'')+distance);
+ }
+ for(const e of document.querySelectorAll('[data-lap-count]'))e.setAttribute('aria-pressed',String(+e.dataset.lapCount===prefs.laps));
+ // Keep explicit share links in sync with later menu selections, including settings and rank challenges.
+ if(pageQuery.has('course')||pageQuery.has('laps')){
+   pageQuery.set('course',String(id));pageQuery.set('laps',String(prefs.laps));
+   const search='?'+pageQuery.toString();
+   if(location.search!==search)history.replaceState(null,'',location.pathname+search+location.hash);
+ }
  let record=best(tracks[id],prefs.laps);
  el('personal').hidden=!record;
  el('personal').lastElementChild.textContent=record?'个人最佳  '+fmt(record.time)+(prefs.laps===3?' · 3 圈':''):'';
@@ -284,7 +296,7 @@ function howTo(){
  const keyboard=(...words)=>words.map(w=>'<kbd>'+w+'</kbd>').join('');
  const r=(name,...keys)=>row(name,keyboard(...keys));
  modal('help','玩法说明',
-   '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游走右侧彩虹桥，绕过五座浮岛后回到雪城。')+(prefs.auto?'小车会自动巡航，按住油门能跑得更快。':'按住油门出发。')+'提前转向，绕过路障和摆锤。使用氮气时能撞飞硬路障，会损失部分车速。</p>'+
+   '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游每圈都从右侧上彩虹桥，左侧雪城捷径已封闭。绕过五座浮岛后回到雪城。')+(prefs.auto?'小车会自动巡航，按住油门能跑得更快。':'按住油门出发。')+'提前转向，绕过路障和摆锤。使用氮气时能撞飞硬路障，会损失部分车速。</p>'+
    (usingTouch?'<p><b>左手转向，右手踩油门或漂移。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
     r('左右转向','A','D','←','→')+r('油门 / 刹车','W','S')+r('按住漂移，松开小喷','空格')+r('氮气加速 / 使用道具','Shift','E')+r('回到赛道 / 暂停','R','Esc'))+
    '<p><b>漂移和加速带可以蓄氮。</b>过弯时按住漂移，出现“松开小喷”后松手，还能获得一段加速。</p>'+
@@ -355,6 +367,9 @@ el('audio').onclick=mute;
 el('skip').onclick=skip;
 el('start').onclick=start;
 for(let n of document.querySelectorAll('[data-route]'))n.onclick=()=>{clickSound();selectCourse(+n.dataset.route)};
+for(const n of document.querySelectorAll('[data-lap-count]'))n.onclick=()=>{
+ clickSound();prefs.laps=+n.dataset.lapCount;selectCourse(prefs.route);
+};
 async function fullscreen(){
  try{
    if(document.fullscreenElement)await document.exitFullscreen();
@@ -411,6 +426,10 @@ window.addEventListener('keydown',e=>{
     if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1).focus()}
     else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus()}
    }
+   return;
+ }
+ if(phase==='menu'&&ready&&/^(Digit|Numpad)[13]$/.test(c)){
+   e.preventDefault();if(!e.repeat)el('lapPick').querySelector('[data-lap-count="'+c.at(-1)+'"]').click();
    return;
  }
  if(!keys.includes(c)||!ready)return;
