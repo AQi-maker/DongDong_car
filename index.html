@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142857">
+<meta name="description" content="和 DongDong 一起，驾驶红色小车驶上彩虹桥。穿越五座浮岛，漂移入弯，合拍赢氮气。免费单人 3D 网页赛车。">
+<title>云上飞车 · DongDong</title>
+<meta property="og:title" content="云上飞车 · DongDong">
+<meta property="og:description" content="雪城起跑，云海飞驰。和 DongDong 驾驶小红车环游五座岛，跟着钢琴节拍赢氮气。">
+<meta property="og:image" content="https://aqi-maker.github.io/DongDong_car/cover.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="./sheep.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./renderer.js">
+</head>
+<body data-screen="loading">
+<svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="flag" viewBox="0 0 32 32"><g transform="translate(7 3) skewX(-9)" fill="currentColor">
+ <rect x="-1" width="2.9" height="27" rx="1.45"/><path d="M3 1h20v15H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M3 1h5v5H3zm10 0h5v5h-5zM8 6h5v5H8zm10 0h5v5h-5zM3 11h5v5H3zm10 0h5v5h-5z"/></g></symbol>
+ <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15.7 8.7q3 3.3 0 6.6M19 5.3q6 6.7 0 13.4"/></symbol>
+ <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.9 9a3.14 3.14 0 1 1 4.77 2.66Q12 12.6 12 14"/><path d="M12 17h.01" stroke-width="3"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.6 2.1-2 .9-2.1-.8-2.1 3.5L5 9.4v4.8l-1.8 1.9 2.1 3.5 2.3-.7 1.9 1 .5 2.1h4l.6-2.1 2-1 2.1.7 2.1-3.5-1.8-1.9V9.4l1.8-1.7-2.1-3.5-2.1.8-2-.9L14 2z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z" fill="currentColor"/></symbol>
+ <symbol id="hold" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+ <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M8.5 5 16 12l-7.5 7" stroke-width="3.7"/></symbol>
+ <symbol id="rush" viewBox="0 0 31 24"><path fill="currentColor" d="M0 2h9l7 10-7 10H0l7-10zm13 0h9l7 10-7 10h-9l7-10z"/></symbol>
+ <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8Z" fill="currentColor" stroke-width="1.5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" stroke-width="2.8"/></symbol>
+ <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="13.45" r="8.25"/><path d="M12 9v4.5l3 1.5M10 2h4m-2 0v3m6.1 2 1.7-1.8"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-11" stroke-width="3"/></symbol>
+ <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-7v-6h-4v6H3Z"/></symbol>
+ <symbol id="retry" viewBox="0 0 24 24"><path d="M4 5v6h6M5 10a8 8 0 1 1 1 7"/></symbol>
+ <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.6" fill="currentColor"/></symbol>
+</svg>
+<main id="game" aria-label="云上飞车">
+ <canvas id="world" aria-label="DongDong 赛车实景"></canvas>
+ <div id="shade"></div>
+ <div id="top">
+  <button id="audio" class="icon" aria-label="静音" title="静音 (M)"><svg><use href="#volume"/></svg></button>
+  <button id="guide" class="icon menuIcon" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+  <button id="options" class="icon menuIcon" aria-label="设置" title="设置"><svg><use href="#gear"/></svg></button>
+  <button id="fullBtn" class="icon menuIcon" aria-label="全屏" title="全屏 (F)"><svg><use href="#full"/></svg></button>
+  <button id="pause" class="icon" aria-label="暂停" title="暂停 (Esc)"><svg><use href="#hold"/></svg></button>
+ </div>
+ <section id="menu" aria-label="选择赛道">
+  <h1><img src="./logo.svg" alt="DongDong 云上飞车"></h1>
+  <div id="courseMenu">
+   <div id="routes" role="group" aria-label="赛道">
+    <button data-route="0" aria-pressed="true">五岛环游<small>3.94 km</small></button>
+    <button data-route="1" aria-pressed="false">雪城短道<small>871 m</small></button>
+   </div>
+   <button class="gold" id="start"><svg class="flag"><use href="#flag"/></svg><span>开始比赛</span><svg class="rush"><use href="#rush"/></svg></button>
+   <div id="personal" hidden><svg><use href="#time"/></svg><span></span></div>
+  </div>
+ </section>
+ <div id="legend"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>空格</kbd> 漂移</span><span><kbd>Shift</kbd> 氮气</span><span><kbd>J</kbd><kbd>K</kbd> 节拍</span></div>
+ <div id="hud">
+  <div id="raceInfo">
+   <div class="timing"><svg><use href="#time"/></svg><span id="clock">0:00.000</span><b id="laps">1 / 1</b></div>
+   <div id="sector"><i></i><span id="stage">迎春雪城</span><span id="pct">0%</span></div>
+   <div id="progress"><div></div></div>
+  </div>
+  <canvas id="overview" width="400" height="252" aria-label="赛道概览"></canvas>
+  <div id="dashboard">
+    <div id="drift" hidden></div>
+    <div id="speed"><strong>0</strong><small>km/h</small></div>
+    <div id="tank"><svg><use href="#bolt"/></svg><div><i></i></div><div><i></i></div><div><i></i></div><b id="reserve"></b></div>
+  </div>
+  <div id="qte" hidden>
+    <div id="pulses"><span></span><span></span><span></span><span></span><i></i></div>
+    <div id="beatText"></div>
+  </div>
+  <div id="touch">
+   <div id="steer">
+    <button class="circle" data-hold="left" aria-label="向左"><svg class="back"><use href="#arrow"/></svg></button>
+    <button class="circle" data-hold="right" aria-label="向右"><svg><use href="#arrow"/></svg></button>
+   </div>
+   <div id="pedals">
+    <button class="circle" data-hold="brake">刹车</button>
+    <button class="circle" data-hold="gas">油门</button>
+    <button class="circle" data-hold="drift">漂移</button>
+    <button class="circle" data-act="nitro" aria-label="氮气"><svg><use href="#bolt"/></svg></button>
+   </div>
+   <div id="taps" hidden><button class="circle" data-beat="0">J</button><button class="circle" data-beat="1">K</button></div>
+  </div>
+ </div>
+ <button id="skip">跳过环绕 <svg><use href="#rush"/></svg></button>
+ <div id="count" hidden></div>
+ <div id="toast" hidden role="status"></div>
+ <div id="flash"></div>
+ <output id="meter" hidden></output>
+ <div id="loadBox">
+  <img src="./logo.svg" alt="云上飞车">
+  <div class="bar"><i id="barFill"></i></div>
+  <div id="loadMsg" role="status">正在准备赛车…</div>
+  <button id="retry" class="secondary" hidden>重新加载</button>
+ </div>
+ <div id="overlay" hidden>
+   <section id="modal" role="dialog" aria-modal="true" aria-labelledby="title">
+     <button class="icon" id="exit" aria-label="关闭"><svg><use href="#close"/></svg></button>
+     <h2 id="title"></h2>
+     <div id="sheet"></div>
+   </section>
+ </div>
+ <noscript>请在浏览器中开启 JavaScript 来驾驶小车。</noscript>
+</main>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

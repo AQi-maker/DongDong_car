@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 0 618 230">
+ <title>DongDong 云上飞车</title>
+ <defs>
+  <linearGradient id="snow" x2="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".53" stop-color="#f8ffff"/><stop offset=".57" stop-color="#d9fcff"/><stop offset="1" stop-color="#79e3ff"/>
+  </linearGradient>
+  <linearGradient id="gold" x2="0" y2="1">
+   <stop stop-color="#fff8ac"/><stop offset=".48" stop-color="#ffea60"/><stop offset=".53" stop-color="#ffcf36"/><stop offset="1" stop-color="#ff9422"/>
+  </linearGradient>
+  <path id="yun" d="M64 63H163L157 83H58ZM47 96H173L167 117H105L77 152L130 148L122 132L144 125L168 167L145 176L140 167L47 175L42 154Q53 150 60 141L78 117H39Z"/>
+  <path id="shang" d="M221 53H249V93H294L287 115H249V151H302L296 174H172L165 151H221Z"/>
+  <path id="fei" d="M311 62H384Q382 96 386 116Q392 141 409 148Q418 152 420 137L440 147Q439 181 411 177Q383 173 369 144Q355 119 357 84H305ZM388 90L417 60L435 76L399 103ZM397 104L434 119L423 137L390 119Z"/>
+  <path id="che" d="M490 53L515 55L510 67H562L557 86H498L482 108H504V92H528V108H556L552 127H528V136H568L562 156H528V177H504V156H448L443 136H504V127H458L452 109L469 86H446L451 67H482Z"/>
+  <g id="full" stroke-linejoin="round"><use href="#yun"/><use href="#shang"/><use href="#fei"/><use href="#che"/></g>
+  <g id="square"><path d="M0 0H12V11H24V22H12V11H0ZM24 0H36V11H48V22H36V11H24Z"/></g>
+  <path id="spark" d="M0 -20 Q3 -2 16 0 Q2 2 0 20 Q-3 2 -16 0 Q-2 -2 0 -20" stroke-linejoin="round"/>
+ </defs>
+ <g transform="translate(12 8) rotate(-3 287 109) skewX(-9)" stroke-linejoin="round">
+  <path fill="#03d1ff" stroke="#132968" stroke-width="10" d="M10 114H495L551 164L466 191H548L64 204L141 190L12 185L26 165H2L53 138Z"/>
+  <path fill="#fff" d="M69 193L423 185L194 196H36Z"/>
+  <path fill="#123365" stroke="#f8ffff" stroke-width="5" d="M133 8H463L441 55H110Z"/>
+  <g transform="translate(134 21)" fill="#61e3ff"><use href="#square"/><use href="#square" x="252" fill="#ffda39"/></g>
+  <text transform="translate(285 42)" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-size="28.8" font-style="italic" font-weight="1000" fill="#fff" letter-spacing=".65" stroke="#fff" stroke-width="1.35">DONGDONG</text>
+  <use href="#full" transform="translate(1 9)" fill="#14326e" stroke="#123065" stroke-width="19"/>
+  <use href="#full" fill="#183166" stroke="#102653" stroke-width="18"/>
+  <use href="#full" fill="#fff" stroke="#fbffff" stroke-width="10"/>
+  <g transform="translate(1 5)" stroke-width="3">
+    <g fill="#157ed4" stroke="#157ed4"><use href="#yun"/><use href="#shang"/></g>
+    <g fill="#dc5133" stroke="#dc5133"><use href="#fei"/><use href="#che"/></g>
+  </g>
+  <g fill="url(#snow)" stroke="url(#snow)" stroke-width="2.8"><use href="#yun"/><use href="#shang"/></g>
+  <g fill="url(#gold)" stroke="url(#gold)" stroke-width="2.8"><use href="#fei"/><use href="#che"/></g>
+  <path d="M28 67H74L69 79H4ZM-1 100H58L53 106H13Z" fill="white"/>
+  <path d="M271 127L348 112L341 126L274 132ZM314 151L356 133L358 146L308 156Z" fill="#ff565a" stroke="#fff" stroke-width="3.5"/>
+ </g>
+ <use href="#spark" transform="translate(90 52) rotate(9)" fill="#ffde41" stroke="#fff" stroke-width="3"/>
+ <use href="#spark" transform="translate(565 40) rotate(11) scale(.86)" fill="#fff" stroke="#fff" stroke-width="2"/>
+ <use href="#spark" transform="translate(551 163) rotate(12) scale(.64)" fill="#fff" stroke="#fff" stroke-width="2"/>
+</svg>
