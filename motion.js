@@ -1,3 +1,4 @@
+import {circuitProps,tuning,resetPowers,pickup,breakGroup,useItem} from './racing.js';
 // All distances are metres. Lane is positive to the right of the current path tangent.
 // Integration is independent of presentation FPS; this module also runs in the headless simulator.
 export const H=1/120, G=9.81, TAU=Math.PI*2;
@@ -52,6 +53,7 @@ export class Circuit{
   for(let a of this.obstacles){
     if(a[4]!==0&&(!this.hints.length||a[0]>this.hints.at(-1).s+6))this.hints.push({s:a[0],dir:-Math.sign(a[1])})
   }
+  circuitProps(this);
   this.cuts=[...this.sectors.map(s=>s[0]),this.length];
   this.bounds=[Math.min(...rows.map(p=>p[0])),Math.min(...rows.map(p=>p[1])),Math.max(...rows.map(p=>p[0])),Math.max(...rows.map(p=>p[1]))];
  }
@@ -100,22 +102,26 @@ export function pose(track,v){
 export class Kart{
  constructor(track,settings={},onEvent=()=>{}){
   this.track=track;
+  Object.assign(this,tuning(settings.level,settings.car));
   this.prefs=settings;this.event=onEvent;
   this.laps=settings.laps===3?3:1;this.reset();
  }
  reset(){
+  resetPowers(this);
   this.bonus=0;this.combos=0;this.fallen=new Map();this.coneLock=0;this.sidePush=0;this.bounce=0;
   this.s=-9.76;this.u=0;this.lap=1;this.time=0;this.clock=0;this.started=false;this.done=false;
   this.lapTime=0;this.splits=[];this.bestLap=Infinity;this.section=0;this.wheel=0;this.hits=0;this.rails=0;this.pads=0;this.flights=0;
   this.skidMeters=0;this.energy=.57;this.peak=0;this.lock=0;this.lastPad=-99;this.clearMotion();
  }
  clearMotion(){
-  this.v=0;this.angle=0;this.slip=0;this.steer=0;this.wheelSteer=0;
+  this.v=0;this.angle=0;this.slip=0;this.steer=0;this.wheelSteer=0;this.counterTime=0;
   this.slide=0;this.driftTime=0;this.boost=0;this.burn=0;this.recover=0;this.escape=0;this.bump=0;
   this.z=this.track.floor(this.s);this.vz=0;this.air=false;this.flight=0;
   this.pitch=Math.atan(this.track.at(this.s).grade);this.roll=0;this.shock=0;this.spring=0;this.springV=0;this.shake=0;this.railLock=0;
   this.bounce=0;this.sidePush=0;this.corner=0;this.acc=0;this.direction=0;this.slideHold=0;this.penalty=0;this.lastHit=-99;
  }
+ useItem(){return useItem(this)}
+ get powered(){return this.boost>0||this.burst>0}
  get progress(){return clamp((this.s/this.track.length+this.lap-1)/this.laps,0,1)}
  get speed(){return this.v*3.6}
  get spot(){return this.track.sectors[this.section][1]}
@@ -124,6 +130,7 @@ export class Kart{
    // Move backwards on the same leg only. Never jump across a timing gate.
    let s=this.s,course=this.track;
    if(this.done)return;
+   this.nitrous=0;this.burst=0;this.rescues++;
    s=Math.max(this.started?0:-9.76,s-4.25);
    let j=course.jumps.find(a=>s>=a[0]-a[3]&&s<a[1]+1.5);
    if(j)s=j[0]-j[3]-8;
@@ -133,8 +140,8 @@ export class Kart{
    this.event('reset');
  }
  nitro(){
-   if(this.done||this.air||this.bump>.18||(this.bonus===0&&this.energy<.332)||this.boost>.12)return false;
-   if(this.bonus>0)this.bonus--;else this.energy=Math.max(0,this.energy-1/3);this.boost=1.78;
+   if(this.done||this.air||this.bump>.18||(this.bonus===0&&this.energy<.332)||this.nitrous>.12||this.burst>0)return false;
+   if(this.bonus>0)this.bonus--;else this.energy=Math.max(0,this.energy-1/3);this.boost=this.nitrous=1.78;
    this.event('nitro');return true;
  }
  impact(strength,side,kind){
@@ -145,6 +152,7 @@ export class Kart{
    this.event(kind,strength);
  }
  handleHazard(o,dt){
+   if(this.shield>0||this.fallen.has(o.i))return;
    const d=o.s-this.s,l=this.u-o.u;
    if(Math.abs(d)>o.l+2.1||Math.abs(l)>o.w+1.89)return;
    let yaw=this.angle+this.slip,hx=1.18+.47*Math.abs(Math.sin(yaw)),hy=1.27+.35*Math.abs(Math.sin(yaw));
@@ -155,19 +163,24 @@ export class Kart{
    const front=y>x-.075&&d>0,soft=o.type===0;
    if(front&&Math.abs(o.u)<this.track.at(this.s).w-1.4)side=-Math.sign(o.u)||1;
    let v=this.v,shock=clamp(v/37,.10,1);
+   if(!soft&&(this.nitrous>0||this.burst>0)&&breakGroup(this,this.track.blockById.get(o.i))){
+     this.impact(.42*shock,side,'smash');
+     this.v*=front?.80:.88;
+     this.angle+=side*.018;
+     return;
+   }
    if(soft){
-     if(this.fallen.has(o.i))return;
      this.fallen.set(o.i,{t:this.clock,s:o.s,u:o.u,side:-side,v});
      if(this.coneLock<=0&&v>1){
        this.impact(shock*.43,side,'cone');
        this.coneLock=.24;this.v*=front?.895:.955;
-       this.angle+=side*.032;this.boost*=.79;
+       this.angle+=side*.032;if(!this.nitrous)this.boost*=.79;
      }
      return;
    }
    if(this.bump<=0&&v>1.3){
      this.impact(shock,side,'hit');
-     this.burn*=.2;this.boost=0;this.driftTime=0;this.bump=.593;
+     this.burn*=.2;this.boost=this.burst=this.nitrous=0;this.driftTime=0;this.bump=.593;
      this.lastHit=o.i;this.escape=side;
      this.recover=.549;
      if(front){
@@ -198,19 +211,23 @@ export class Kart{
   const track=this.track;
   this.clock+=dt;
   const was=this.s,prevSpeed=this.v;
-  for(let key of ['boost','bump','railLock','recover','lock','bounce','coneLock'])this[key]=Math.max(0,this[key]-dt);
+  for(let key of ['boost','bump','railLock','recover','lock','bounce','coneLock','nitrous','burst','shield','magnet'])this[key]=Math.max(0,this[key]-dt);
   this.shake*=Math.exp(-7.2*dt);this.shock*=Math.exp(-10*dt);
   let steer=clamp(+cmd.steer||0,-1,1),brake=!!cmd.brake;
+  if(cmd.reset)this.recoverKart();
+  if(cmd.item)this.useItem();
   if(cmd.boost)this.nitro();
   const input=(cmd.gas||this.prefs.auto!==false)&&!brake;
   let p=track.at(this.s),v=this.v;
   let ramp=track.ramp(this.s);
   let curve=p.k;
-  // Smooth the sharp exit at the island fork while still drawing the actual road.
-  let front=track.at(this.s+Math.max(2,.25*v));
+  // Countersteer and release get a faster response than initial steering.
   if(this.recover>0&&!brake)steer=mix(steer,.702*this.escape,smooth(0,.287,this.recover));
-  this.steer=follow(this.steer,steer,steer===0?12.2:9.75,dt);
-  let powered=this.boost>0;
+  // Keep the quick response just past centre, then return to normal turn-in.
+  this.counterTime=!steer?0:this.steer*steer<-.035?.072:Math.max(0,this.counterTime-dt);
+  const reversing=this.counterTime>0;
+  this.steer=follow(this.steer,steer,reversing?22:steer===0?19:14.6,dt);
+  let powered=this.powered;
   let turn=clamp(curve*25+this.steer*.67,-1,1);
   const wants=cmd.drift&&!this.air&&v>9.7&&(Math.abs(turn)>.128||Math.abs(this.steer)>.29||this.slide>.34)&&!brake;
   if(wants&&this.slide<.16)this.direction=Math.sign(turn)||1;
@@ -235,8 +252,9 @@ export class Kart{
    let limit=p.limit;
    let cap=(cmd.gas?35.2:(this.prefs.auto!==false?28.8:0));
    const assisted=this.prefs.assist!==false;
-   if(powered)cap=48.8;
-   const safety=limit*((assisted?1.015:1.12)+this.slide*.127+(powered?.104:0));
+   if(powered)cap=this.burst>0?58.8:48.8;
+   if(cap)cap+=this.top;
+   const safety=limit*((assisted?1.015:1.106)+this.slide*.127+(this.burst>0?.186:powered?.104:0)+this.grip*.012);
    let goal=Math.min(cap,safety);
    for(let j of track.jumps){
     let q=j[0]-this.s;
@@ -247,7 +265,7 @@ export class Kart{
    let engine=0,drag=.59+v*v*.0038;
    if(brake){engine=-21.3}
    else if(input||powered){
-     let max=powered?28.5:cmd.gas?14.9:12.85;
+     let max=(this.burst>0?51:powered?28.5:cmd.gas?14.9:12.85)+this.launch;
      if(v<goal)engine=Math.min(max,(goal-v)*3.9+drag);
      else if(v>goal)engine=clamp((goal-v)*3.2+drag,-17.5,max);
    }
@@ -258,20 +276,27 @@ export class Kart{
    }
    let drive=engine-drag-G*Math.sin(Math.atan(grade))-this.slide*(1.38+v*.027);
    if(this.bump>.13&&drive>0)drive*=.23;
-   let normalGrip=(powered?29.6:22.7)+(this.slide*3.8);
+   let normalGrip=(this.burst>0?36:powered?31.1:24.8)+this.slide*4.3+this.grip;
    let maxLat=normalGrip*Math.sqrt(Math.max(.43,1-(drive/(normalGrip*1.76))**2));
    let w=Math.max(.45,p.w-1.46);
    let inward=0;
    if(!steer){
-     inward=-this.u*(assisted?.466:.059);
+     inward=-this.u*(assisted?.33:.039);
      if(Math.abs(this.u)>w-.38)inward-=this.u*.431;
    }
    // Tyre forces in the osculating road plane. Steering controls lateral velocity,
    // with slip angle and longitudinal load sharing a finite grip budget.
-   let desired=this.steer*Math.min(8.93,v*.446)*(1-.134*this.slide)+inward;
+   let desired=this.steer*Math.min(8.52+this.grip*.10,v*.504)*(1-.074*this.slide)+inward;
+   // Ease off just inside the rail. Release the assist immediately when turning away.
+   if(assisted&&this.u*desired>0){
+     const margin=w-Math.abs(this.u);
+     desired*=.23+.77*smooth(.02,1.47,margin);
+   }
    if(ramp&&assisted)desired=desired*.548-this.u*.75;
    const kEff=curve/Math.max(.585,1-curve*this.u);
-   const latTarget=kEff*v*v*Math.cos(this.angle)+(desired-v*Math.sin(this.angle))*(5.78-this.slide*1.74);
+   const vy=v*Math.sin(this.angle);
+   const response=(reversing||!steer?9.85:7.38)-this.slide*1.98;
+   const latTarget=kEff*v*v*Math.cos(this.angle)+(desired-vy)*response;
    let lateral=clamp(latTarget,-maxLat,maxLat);
    this.corner=follow(this.corner,lateral/normalGrip,12,dt);
    let yaw=v>1?lateral/v:0;
@@ -282,7 +307,7 @@ export class Kart{
    let slip=(.0225*this.corner+this.slide*this.direction*(.162+.118*Math.abs(turn)))*smooth(3,15,v);
    this.slip=follow(this.slip,slip,6.93,dt);
    this.wheelSteer=follow(this.wheelSteer,clamp(Math.atan2(2.11*lateral,Math.max(70,v*v))+.09*this.steer-this.slip*1.07,-.349,.349),13,dt);
-   this.v=v=clamp(v+drive*dt,0,49.8);
+   this.v=v=clamp(v+drive*dt,0,(this.burst>0?59.8:Math.max(49.8,v-this.top-19*dt))+this.top);
    this.acc=follow(this.acc,drive,14,dt);
    let dS=v*Math.cos(this.angle)/(p.met*Math.max(.56,1-curve*this.u));
    this.u+=(Math.sin(this.angle)*v+this.sidePush*smooth(0,.43,this.bounce))*dt;
@@ -330,6 +355,7 @@ export class Kart{
    }
   }
   if(!this.air&&this.s>0){
+   pickup(this);
    const bin=track.bins[Math.floor(this.s/8)];
    if(bin)for(const o of bin)this.handleHazard(o,dt);
    for(const ss of track.swing){
@@ -347,7 +373,7 @@ export class Kart{
     if(strength>1.01&&this.railLock<=0){
      this.impact(Math.min(1,strength/8),-sign,'rail');
      this.v*=clamp(.898-.014*strength,.56,.88);
-     this.railLock=.537;this.boost*=.49;
+     this.railLock=.537;this.boost*=.49;this.nitrous*=.49;this.burst*=.5;
     }
     this.angle=-sign*Math.min(.22,Math.abs(this.angle)*.391+.019);
     this.slip*=.61;
@@ -361,7 +387,7 @@ export class Kart{
   }
   this.roll=follow(this.roll,-this.corner*.079,9,dt);
   this.springV+=(-this.spring*189-this.springV*12.6)*dt;this.spring=clamp(this.spring+this.springV*dt,-.091,.063);
-  this.burn=follow(this.burn,this.boost>0&&!brake?1:0,10,dt);
+  this.burn=follow(this.burn,this.powered&&!brake?1:0,10,dt);
   this.wheel+=.5*(this.v+prevSpeed)*dt*(1+.052*this.slide)/.418;
   this.peak=Math.max(this.peak,this.v);
   this.energy=clamp(this.energy+Math.max(0,this.s-was)*.000216,0,1);
@@ -382,7 +408,7 @@ export class Kart{
         this.time=t;this.done=true;this.s=track.length;
         this.event('finish',this.time);
        }else{
-        this.lap++;this.fallen.clear();this.s-=track.length;this.section=0;this.lastPad=-99;this.event('lap',lap);
+        this.lap++;this.taken.clear();this.fallen.clear();this.s-=track.length;this.section=0;this.lastPad=-99;this.event('lap',lap);
        }
     }
   }

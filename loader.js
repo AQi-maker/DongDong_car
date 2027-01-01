@@ -9,7 +9,7 @@ async function get(name){
    const timeout=new AbortController(),stop=setTimeout(()=>timeout.abort(),45000);
    let bytes;
    try{
-    const rep=await fetch('./data/'+name+'.track',{signal:timeout.signal,cache:attempt?'reload':'default'});
+    const rep=await fetch('./data/'+name+'.track?v=5',{signal:timeout.signal,cache:attempt?'reload':'default'});
     if(!rep.ok)throw Error('HTTP '+rep.status+' · '+name);
     bytes=new Uint8Array(await rep.arrayBuffer());
    }finally{clearTimeout(stop)}
@@ -44,7 +44,8 @@ async function decode(key){
 }
 let received=new Set(),busy=false,levelID=0;
 onmessage=async e=>{
- levelID=e.data.short?1:0;
+ // The garage and snow route share five packs. Only the island lap needs the rest.
+ levelID=e.data.short||e.data.menu?1:0;
  if(busy)return;
  busy=true;
  try{
@@ -54,8 +55,9 @@ onmessage=async e=>{
   }
   await D.ready;
   while(received.size<11){
-   const order=levelID?['kart','start','garden','snow','rain','candy','bay','yarn','post','sakura']:['kart','start','garden','rain','candy','snow','bay','yarn','post','sakura'];
+   const order=levelID?['kart','start','garden','snow','rain']:['kart','start','garden','rain','candy','snow','bay','yarn','post','sakura'];
    const works=order.filter(key=>!received.has(key)).slice(0,2);
+   if(!works.length)break;
    const results=await Promise.allSettled(works.map(async key=>{await decode(key);received.add(key)}));
    const fail=results.find(r=>r.status==='rejected');
    if(fail)throw fail.reason;

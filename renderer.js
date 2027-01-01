@@ -1,5 +1,5 @@
 import {smooth,mix,clamp,gateRaise,pendulum} from './motion.js';
-import {X,Y,Z,I,O,point,rotation,pivot,mm,at,dir,v3,add,unit,sub,mul,dot,shadowMatrix,visible} from './math.js';
+import {basis,X,Y,Z,I,O,point,rotation,pivot,mm,at,dir,v3,add,unit,sub,mul,dot,shadowMatrix,visible} from './math.js';
 import {assemble} from './director.js';
 import {Effects} from './effects.js';
 import * as shader from './shaders.js';
@@ -50,7 +50,8 @@ function animate(g,o,k,clock){
 function kicked(g,k){
  if(g.link!==k.track){
    g.link=k.track;let best=1.061;g.marker=-1;
-   k.track.obstacles.forEach(([s,u,w,l,type],i)=>{
+   if(g.motion==='ids')g.marker=+g.mode.split(':')[1+k.track.id];
+   else k.track.obstacles.forEach(([s,u,w,l,type],i)=>{
      if(type!==0)return;
      const p=k.track.at(s,u);let d=(p.x-g.c[0])**2+(p.y-g.c[1])**2;
      if(d<best){best=d;g.marker=i}
@@ -59,8 +60,17 @@ function kicked(g,k){
  const hit=k.fallen.get(g.marker);
  if(!hit)return I;
  const t=k.clock-hit.t;
- if(t>1.17)return null;
+ if(t>(hit.hard?1.53:1.17))return null;
  const q=k.track.at(hit.s);
+ if(hit.hard){
+    let seed=g.marker*.78,sign=hit.side;
+    const axis=unit([q.ty+.28*Math.sin(seed),-q.tx,.42*sign]);
+    let a=pivot(axis,-t*(5.25+1.72*Math.cos(seed)),g.c);
+    let out=sign*t*(5.1+1.21*Math.sin(seed)),forward=t*(hit.bomb?3.2:Math.min(13,hit.v*.29+2.7));
+    a[3]+=q.tx*forward+q.ty*out;a[7]+=q.ty*forward-q.tx*out;
+    a[11]+=t*((hit.bomb?9:7.9)+1.2*Math.sin(seed)-7.2*t)+forward*q.grade;
+    return a;
+ }
  let a=pivot([q.ty,-q.tx,0],-t*9.13,g.c);
  const ricochet=hit.side*(Math.min(5,1.82+hit.v*.094))*t;
  const thrust=Math.min(6.8,hit.v*.272+1.59)*t;
@@ -114,6 +124,7 @@ export class Painter{
    this.air=link(gl,shader.skyVS,shader.skyFS);
    this.fx=new Effects(gl,link(gl,shader.spriteVS,shader.spriteFS));
    this.sun=unit([.337,-.502,.834]);this.sunTarget=null;this.shadowSize=0;
+   this.tokens=new Map();this.flying=[];
    this.hero=[];this.ribbons=[];this.props=[];this.scenery=[];this.gardens=[];
    this.quality=2;this.calls=0;this.tris=0;this.instances=0;
    this.makeSun(1);
@@ -122,9 +133,12 @@ export class Painter{
  }
  add(key,items){
     for(let x of items){
+     const token=x.tag==='hero'&&['coin','magnet','bomb','shield','burst'].includes(x.mode);
+     if(token)x.items=Array(48).fill(I);
      const g=new Batch(this.gl,x);
      g.key=key;
-     if(g.tag==='opal')this.ribbons.push(g);
+     if(token){g.layer=0;this.tokens.set(g.mode,g)}
+     else if(g.tag==='opal')this.ribbons.push(g);
      else if(g.tag==='hero')this.hero.push(g);
      else if(g.tag==='garden')this.gardens.push(g);
      else if(g.parts.length)this.props.push(g);
@@ -168,7 +182,10 @@ export class Painter{
     let near=[17,28,42][quality],limit=this.range;
     let shadow=casting?this.lightRadius*1.48:0;
     for(let g of this.scenery){
-      let cone=g.tag==='cone';
+      // Both junctions sit just outside the short circuit's permanent collision rail.
+      // A route change also resets the cached shadow map, including after a retry.
+      if(g.tag==='snowgate'&&k.track.id!==1)continue;
+      let cone=g.tag==='cone'||g.tag==='block';
       if(casting){
         if(g.tag==='road'||g.tag==='land'||cone||!isNear(g.c,r,shadow+g.r))continue;
       }else if(!visible(cam,g.c,g.r,cone?Math.min(limit,94):limit,2.36))continue;
@@ -199,14 +216,47 @@ export class Painter{
      }
     }
  }
- drawCar(car){
-   for(let g of this.hero)for(let m of car.pieces[g.mode])this.submit(g,m);
+ drawCar(car,model=0){
+   const u=this.program,gl=this.gl;
+   for(let g of this.hero){
+     let part=g.mode==='skin'+model?'body':g.mode,poses=car.pieces[part];
+     if(!poses)continue;
+     if(u===this.env)gl.uniform1i(u.trim,part.startsWith('fender')||part.startsWith('hub')?model:0);
+     for(let m of poses)this.submit(g,m);
+   }
+   if(u===this.env)gl.uniform1i(u.trim,0);
  }
- event(kind,k){
-    if(this.fx.puffs&&['finish','lap','hit','rail','cone','land'].includes(kind))this.fx.burst(kind,k,this.car?.rig);
+ drawTokens(k,cam,t){
+   for(let g of this.tokens.values())g.count[0]=0;
+   const instance=(p,pos,roll,scale=1)=>{
+     let g=this.tokens.get(p.kind);if(!g||g.count[0]>=48)return;
+     const m=mm(basis([-p.ty,p.tx,0],[-p.tx,-p.ty,0],Z,pos),rotation(Z,roll));
+     if(scale!==1)for(let i=0;i<12;i++)if(i%4!==3)m[i]*=scale;
+     g.lod[0].x.set(m,g.count[0]++*12);
+   };
+   const bins=k.track.pickBins;
+   for(let j=Math.max(0,Math.floor((k.s-9)/16));j<=Math.floor((k.s+88)/16);j++){
+     for(const p of bins[j]||[]){
+       if(Math.floor(p.s/16)!==j||p.s<k.s-6||p.s>k.s+86||k.taken.has(p.i)||!visible(cam,p.xyz,2,91))continue;
+       const coin=p.kind==='coin',phase=t*3.78+p.s*.32;
+       instance(p,add(p.xyz,Z,(coin?.92:1.27)+Math.sin(phase)*.114),coin?phase*.865:.32*Math.sin(t*1.87+p.i));
+     }
+   }
+   this.flying=this.flying.filter(q=>{
+      let f=(k.clock-q.start)/q.length;
+      if(f>=1)return false;
+      const a=add(q.p.xyz,Z,.94),b=add(this.car.o,Z,1.26);
+      const pos=add(a,sub(b,a),smooth(0,1,f));pos[2]+=.88*Math.sin(Math.PI*f);
+      instance(q.p,pos,t*10,1-.75*f*f);return true;
+   });
+   for(const g of this.tokens.values())if(g.count[0])this.submit(g,null,0,g.count[0]);
+ }
+ event(kind,k,v){
+    if(kind==='coin'&&v&&k.magnet>0)this.flying.push({p:v,start:k.clock,length:.17+.01*Math.abs(v.s-k.s)});
+    if(this.fx.puffs&&['finish','lap','hit','rail','cone','land','coin','pickup','smash','bomb'].includes(kind))this.fx.burst(kind,k,this.car?.rig);
  }
  reset(){
-   if(this.fx.puffs)this.fx.reset();this.sunTarget=null;this.car=null;
+   this.flying=[];if(this.fx.puffs)this.fx.reset();this.sunTarget=null;this.car=null;
  }
  shade(k,cam,t,state){
    const gl=this.gl,u=this.shadow,quality=this.quality;
@@ -224,13 +274,13 @@ export class Painter{
    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.16,2.84);
    this.program=u;gl.useProgram(u.id);gl.uniformMatrix4fv(u.vp,false,this.lightVP);
    this.drawScenery(k,cam,t,true);
-   if(heroSun)this.drawCar(this.car);
+   if(heroSun)this.drawCar(this.car,k.car);
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
  paint(k,cam,t,dt,state={}){
    const quality=this.quality,gl=this.gl,a=this.air,u=this.env;
    this.calls=this.tris=this.instances=0;this.previous=null;
-   this.range=[95,134,174][quality];this.car=assemble(k.track,k,t);this.shade(k,cam,t,state);
+   this.range=[95,134,174][quality];this.car=assemble(k.track,k,t,state.showcase&&!state.comfort?.5+.5*Math.sin(t*1.503):k.burn);this.shade(k,cam,t,state);
    gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
    gl.disable(gl.BLEND);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.depthMask(false);gl.disable(gl.DEPTH_TEST);
@@ -246,7 +296,8 @@ export class Painter{
    gl.uniform2f(u.texel,quality&&this.canShadow?1/this.shadowSize:0,quality>1?1:0);
    gl.uniform1f(u.ghost,0);
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.map);gl.uniform1i(u.sunMap,1);
-   this.drawCar(this.car);this.drawScenery(k,cam,t);
+   this.drawCar(this.car,k.car);this.drawScenery(k,cam,t);
+   if(!state.menu&&!state.orbit)this.drawTokens(k,cam,t);
    const callsSolid=this.calls;
    gl.depthMask(false);gl.enable(gl.BLEND);
    this.fx.sky(cam,t,quality);
@@ -254,13 +305,15 @@ export class Painter{
    const see=this.ribbons.filter(g=>visible(cam,g.c,g.r,this.range,2.25));
    see.sort((a,b)=>d2(b.c,cam.eye)-d2(a.c,cam.eye));
    for(let g of see)this.submit(g);
+   this.rival=null;
    if(state.ghost){
      const g=assemble(k.track,state.ghost,t);
      if(visible(cam,g.o,2.76,88)){
        let a=smooth(.68,3,Math.sqrt(d2(g.o,this.car.o)))*smooth(83,58,Math.sqrt(d2(g.o,cam.eye)));
        if(a>.02){
+         if(state.ghost.champion)this.rival=g;
          gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.depthMask(true);
-         gl.uniform1f(u.ghost,.51*a);this.drawCar(g);gl.uniform1f(u.ghost,0);
+         gl.uniform1f(u.ghost,(state.ghost.champion?.78:.51)*a);this.drawCar(g,state.ghost.car||0);gl.uniform1f(u.ghost,0);
          gl.disable(gl.CULL_FACE);gl.depthMask(false);
        }
      }

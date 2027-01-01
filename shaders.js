@@ -49,7 +49,7 @@ uniform highp sampler2DShadow sunMap;
 uniform vec3 body,side;
 uniform vec2 texel;
 uniform mat4 lightVP;
-uniform int layer;
+uniform int layer,trim;
 uniform float wet,ghost;
 out vec4 pixel;
 float shadow(vec3 p,vec3 n){
@@ -86,6 +86,10 @@ void main(){
    +vec3(.344,.305,.212)*(light*s);
  diff+=.076*max(0.,dot(n,vec3(-.4,.85,.37)));
  vec3 color=base*diff;
+ if(trim!=0&&base.r>base.g*1.38&&base.r>base.b*1.26&&base.r>.35)
+   color=(trim==1?vec3(.06,.88,.76):trim==3?vec3(.074,.139,.308):vec3(.55,.31,.99))*base.r*diff;
+ if(trim==3&&base.r>.63&&base.g>.37&&base.b<base.g*.76)
+   color=mix(vec3(.02,.66,.85),vec3(.25,.99,1.),base.g)*diff;
  vec3 reflected=reflect(-v,n);
  float spec=pow(max(0.,dot(reflected,sun)),9.+gl*gl*72.)*s;
  color+=vec3(.988,.926,.866)*spec*(.049+.45*gl*gl);

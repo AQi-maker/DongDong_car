@@ -11,7 +11,7 @@ export function frontWheels(steer){
    return {yaw:-a,camber:-.204*a,side};
  });
 }
-export function assemble(track,k,t){
+export function assemble(track,k,t,deploy=k.burn){
  const p=pose(track,k),o=v3(p);
  const x=[-p.rx,-p.ry,0],y=mul(dir(p),-1),z=cross(x,y);
  const rig=basis(x,y,z,o);
@@ -23,7 +23,13 @@ export function assemble(track,k,t){
  const sway=k.steer*.089+k.corner*.097+Math.sin(t*2.16)*.043;
  const head=mm(cab,mm(pivot(Z,-sway,[0,.17,1.15]),pivot(Y,k.corner*.045+Math.sin(t*2.2)*.026,[0,.13,1.09])));
  const scarf=mm(cab,pivot(X,.068*Math.sin(t*4.8+k.clock*7.31)+.034*k.burn,[0,.86,1.34]));
- let pieces={body:[cab],head:[head],scarf:[scarf]};
+ // Keep the scarf tails clear of the alternate high wing supports at full suspension travel.
+ const ribbon=k.car?mm(scarf,[1,0,0,0,0,.364,0,.869*.636,0,0,1,0]):scarf;
+ let pieces={body:[cab],head:[head],scarf:[ribbon]};
+ if(k.car===3){
+   const lift=smooth(.04,.98,deploy||0);
+   pieces.wing3=[mm(cab,mm(at(0,.012*lift,.163*lift),pivot(X,.19*lift,[0,1.457,1.355])))];
+ }
  const steers=frontWheels(k.wheelSteer);
  for(let i=0;i<2;i++){
    const a=steers[i],list=[],guards=[];
@@ -34,18 +40,18 @@ export function assemble(track,k,t){
     list.push(mm(m,rotation(X,k.wheel)));
     guards.push(m);
    }
-   pieces['wheel'+i]=list;pieces['fender'+i]=guards;
+   pieces['wheel'+i]=list;pieces['fender'+i]=guards;pieces[(k.car===3?'alloy':'hub')+i]=list;
  }
  return {pieces,rig,cab,p,o,side:x};
 }
 export class Director{
- constructor(){this.reset()}
+ constructor(){this.reset();this.turn=this.yaw=-.7}
  reset(){this.rear=null;this.lane=null;this.pitch=null;this.drive=null;this.zoom=null;this.roll=0}
  view(k,aspect,phase,time,dt,opening,comfort=false){
    const track=k.track,s=k.s,q=track.at(s,k.u),f=dir(q),r=right(q);
    const speed=smooth(3,48,k.v),hero=[q.x,q.y,k.z+.987];
    let close=aspect<.88,zoom=1-smooth(.75,1.47,aspect);
-   let menu=phase==='menu'||phase==='result'||phase==='flyby';
+   let garage=phase==='garage',menu=garage||phase==='menu'||phase==='result'||phase==='flyby';
    let distance=6.93+speed*3.174+k.burn*.556+zoom*1.65;
    let height=3.546+speed*1.207+zoom*.67;
    let lens=.493+speed*.019+k.burn*.036+zoom*.223;
@@ -71,7 +77,8 @@ export class Director{
    this.roll=follow(this.roll,comfort?0:-k.corner*.026+k.shock*.036,6.627,dt);
    let eye=rear,aim=target,dx=0,dy=-.118+zoom*.032,roll=this.roll+shake*.044;
    if(menu){
-     const yaw=-.596+.056*Math.sin(time*.324);
+     if(garage)this.yaw=comfort?this.turn:follow(this.yaw,this.turn,10.436,dt);
+     const yaw=garage?this.yaw:-.596+.056*Math.sin(time*.324);
      const direction=add(mul(f,Math.cos(yaw)),r,Math.sin(yaw));
      const compact=aspect<1.04,portrait=aspect<.78;
      const radius=compact?5.02+.42*smooth(.58,.96,aspect):5.42;
@@ -79,6 +86,12 @@ export class Director{
      aim=add(hero,Z,-.07);
      lens=compact?Math.max(.552,.451/aspect):Math.max(.338,.657/aspect);
      dx=compact?0:.419;dy=compact?(portrait?.063:.046):-.016;roll=0;
+     if(garage){
+       const upright=aspect<1.08;
+       const edge=this.garageEdge??.49;
+       dx=upright?0:edge;dy=upright?edge+.022:.016;
+       lens=upright?Math.max(.349/(1-edge),.535/aspect):Math.max(.427,.504/(aspect*(1-edge)));
+     }
      if(phase==='result'){
        eye=add(hero,direction,5.83);eye[2]+=1.39;lens*=1.125;
      }

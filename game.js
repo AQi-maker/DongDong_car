@@ -1,18 +1,32 @@
 import {Circuit,Kart,H,clamp,fmt} from './motion.js';
 import {Painter} from './renderer.js';
 import {Director} from './director.js';
-import {Combo} from './timing.js';
+import {Drive,encode,BOOST,RESET,TAP,USE} from './drive.js';
+import {items} from './racing.js';
+import {League} from './league.js';
+import {paddock} from './paddock.js';
 import {Soundtrack} from './sound.js';
-import {Replay,read,write,best} from './records.js';
+import {Replay,read,write,best,demo} from './records.js';
 import {el,svg,display,beatHUD,updateHUD} from './hud.js';
 const game=el('game'),canvas=el('world'),body=document.body;
 const overlay=el('overlay'),sheet=el('sheet'),label=el('title');
-const worker=new Worker('./loader.js',{type:'module'});
+const worker=new Worker('./loader.js?v=5',{type:'module'});
 const pointer=matchMedia('(pointer:coarse)');
-const prefs={route:0,quality:'auto',laps:1,auto:true,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
+const prefs={online:true,car:0,route:0,quality:'auto',laps:1,auto:true,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
 prefs.route=+!!prefs.route;prefs.laps=prefs.laps===3?3:1;
+const pageQuery=new URLSearchParams(location.search);
+if(pageQuery.has('course'))prefs.route=pageQuery.get('course')==='1'?1:0;
+if(pageQuery.has('laps'))prefs.laps=pageQuery.get('laps')==='3'?3:1;
 const sound=new Soundtrack(prefs),director=new Director(),pressed=new Set(),held=new Map();
-let painter,tracks=[],kart,qte,replay;
+let painter,tracks=[],kart,qte,replay,drive,currentRun,champion=null,pending=0,initial=true;
+let touchSteer=0;const steering=new Map();
+let menus;
+const league=new League(prefs,()=>{
+ if(!ready)return;
+ menus.refresh();
+ if(phase==='menu'&&kart&&dialog!=='garage')kart.car=league.car;
+ if(dialog==='result')updateResult();
+});
 let phase='loading',dialog='',queued='',loaded=new Set(),sizes={},loadError='',fatal=false;
 let then=0,worldTime=0,accum=0,orbitStart=0,go=0,countLeft=0,countMark=-1,toastEnd=0;
 let lastFlash=0,finishTime=0,usingTouch=false,ready=false,dirty=true,lastSize='';
@@ -51,17 +65,22 @@ function mute(){
 }
 function handleEvent(kind,v){
  if(kind==='finish'){finishTime=worldTime;replay.update(kart);release();showPhase('win')}
+ else if(kind==='smash'){blink('boost');toast('撞飞路障！',.67)}
+ else if(kind==='bomb'){blink('boost');toast('炸开路障！',.68)}
+ else if(kind==='pickup')toast(items[v.kind].name+(usingTouch?' · 点击道具':' · 按 E 使用'),.99);
+ else if(kind==='burst')blink('boost');
  else if(kind==='lap')toast('第 '+kart.lap+' 圈  ·  '+fmt(v),2);
  else if(kind==='hit'||kind==='rail')blink('hit');
  else if(kind==='pad'||kind==='nitro')blink('boost');
  else if(kind==='reset'){toast('已返回赛道',1);director.reset();painter.reset()}
- if(painter)painter.event(kind,kart);
- sound.event(kind,v);
+ if(painter)painter.event(kind,kart,v);
+ sound.event(kind,typeof v==='number'?v:0);
 }
 function setKart(){
- kart=new Kart(tracks[prefs.route],prefs,handleEvent);
- replay=new Replay(kart);
- qte=new Combo(kart,Math.random,(kind,n)=>sound.event(kind,n));
+ kart=new Kart(tracks[prefs.route],{...prefs,level:league.driver.level,car:league.car},handleEvent);
+ replay=new Replay(kart,champion);
+ drive=new Drive(kart,(kind,n)=>{if(prefs.combo)sound.event(kind,n)});qte=drive.qte;
+ pending=0;
  director.reset();painter.reset();accum=0;countLeft=0;countMark=-1;
 }
 function selectCourse(id){
@@ -72,15 +91,21 @@ function selectCourse(id){
  el('personal').hidden=!record;
  el('personal').lastElementChild.textContent=record?'个人最佳  '+fmt(record.time)+(prefs.laps===3?' · 3 圈':''):'';
  el('start').querySelector('span').textContent=prefs.laps===3?'开始三圈赛':'开始比赛';
- if(loaded.size<10)worker.postMessage({short:id});
+ if(loaded.size<10)worker.postMessage({short:id,menu:true});
  setKart();dirty=true;
 }
 function home(){
- sound.stop();release();closeDialog();showPhase('menu');selectCourse(prefs.route);
+ sound.stop();release();closeDialog();champion=null;currentRun=null;showPhase('menu');selectCourse(prefs.route);menus.refresh();
+ if(initial){
+   initial=false;league.connect();
+   const type=pageQuery.get('challenge');
+   if(type==='speed'||type==='time')menus.ranks(prefs.route,prefs.laps,type);
+ }else if(!league.online&&league.enabled)league.connect();
 }
 function start(){
  if(!ready)return;
- closeDialog();release();setKart();sound.start();
+ if(loaded.size<10)worker.postMessage({short:prefs.route});
+ closeDialog();release();setKart();sound.start();currentRun=league.begin(kart);
  orbitStart=sound.time;go=orbitStart+(prefs.orbit&&!prefs.comfort?9:3);
  showPhase(prefs.orbit&&!prefs.comfort?'orbit':'countdown');
  perf.start=performance.now();perf.frames=0;
@@ -93,6 +118,7 @@ function need(){
  if(!loaded.has('garden'))return 'garden';
  if(kart.track.id){
    if(kart.s>28&&!loaded.has('snow'))return 'snow';
+   if(kart.s>72&&!loaded.has('rain'))return 'rain';
    return '';
  }
  const s=kart.s;
@@ -160,6 +186,10 @@ function resize(){
  let ratio=Math.min(devicePixelRatio||1,1.75,Math.sqrt(cap/(w*h)))*scale;
  const x=Math.round(w*ratio),y=Math.round(h*ratio);
  if(lastSize!==x+'x'+y){canvas.width=x;canvas.height=y;lastSize=x+'x'+y}
+ if(dialog==='garage'){
+   const panel=el('modal');
+   director.garageEdge=w/h<1.08?1-panel.offsetTop/h:(panel.offsetLeft+panel.offsetWidth)/w;
+ }
  painter.quality=quality;dirty=false;
 }
 function fps(t){
@@ -182,11 +212,13 @@ function fps(t){
  perf.start=t;perf.frames=0;
 }
 function closeDialog(){
- overlay.hidden=true;dialog='';sheet.replaceChildren();document.activeElement?.blur();dirty=true;
+ overlay.hidden=true;dialog='';body.dataset.dialog='';sheet.replaceChildren();document.activeElement?.blur();dirty=true;
 }
 function modal(type,title,html){
- dialog=type;label.textContent=title;sheet.innerHTML=html;overlay.hidden=false;el('modal').scrollTop=0;
+ dialog=type;body.dataset.dialog=type;label.textContent=title;dirty=true;sheet.innerHTML=html;overlay.hidden=false;el('modal').scrollTop=0;
  el('exit').hidden=type==='result';
+ el('turnCar').hidden=type!=='garage';
+ if(type==='garage')director.turn=director.yaw=-.7;
  const choice=sheet.querySelector('.gold')||el('exit');choice.focus({preventScroll:true});
 }
 function btn(action,text,icon,primary=false){
@@ -212,10 +244,24 @@ function resume(){
  closeDialog();release();sound.resume();then=performance.now();perf.start=then;perf.frames=0;
 }
 function closeSheet(){
- if(dialog==='pause')resume();
+ if(dialog==='rank'&&phase==='result')results();
+ else if(dialog==='pause')resume();
  else if(dialog==='result')home();
  else if(gaming())pauseMenu();
  else{closeDialog();if(phase==='menu')selectCourse(prefs.route)}
+}
+function updateResult(){
+ const stat=el('settle');
+ if(!stat||!currentRun)return;
+ display(stat,currentRun.status||'正在保存成绩…');
+ const retry=el('retryScore');if(retry)retry.hidden=!league.pending||!!league.sending||!!league.settling;
+}
+async function retryScore(){
+ const b=el('retryScore');if(!b||!league.pending)return;
+ b.hidden=true;const run=currentRun;run.status='正在同步…';updateResult();
+ const data=await league.retry();
+ run.status=data?'全服成绩已保存':league.pending?'成绩待同步':league.last;
+ updateResult();
 }
 function results(){
  sound.stop();showPhase('result');
@@ -224,25 +270,31 @@ function results(){
  modal('result',head,
   '<div class="finishTime">'+fmt(kart.time)+(replay.saved?'<span class="record">个人最佳</span>':'')+'</div>'+
   row(kart.track.title+' · '+kart.laps+' 圈', (kart.track.length*kart.laps*.001).toFixed(2)+' km')+
-  row('最快时速',Math.round(kart.peak*3.6)+' km/h')+
+  row('最快时速',(kart.peak*3.6).toFixed(2)+' km/h')+row('本局金币',svg('money')+' +'+kart.coins)+
   (prefs.combo?row('节拍四连',kart.combos+' 次'):'')+row('漂移距离',Math.round(kart.skidMeters)+' m')+detail+
   (replay.best?row('此前最佳',fmt(replay.best.time)):'')+
   (replay.pb&&!replay.saved?'<p>此浏览器无法保存个人纪录。</p>':'<p></p>')+
-  btn('restart','再跑一次','retry',true)+btn('home','回到首页','home'));
+  (champion?'<div class="duelResult">'+(champion.kind==='time'?((kart.time<champion.time?'快 ':'慢 ')+Math.abs(kart.time-champion.time).toFixed(3)+' 秒'):('极速差 '+(kart.peak*3.6-champion.peak/100).toFixed(2)+' km/h'))+' · 对手 <span id="rivalName"></span></div>':'')+
+  '<div class="standing"><span id="settle" role="status"></span><button id="retryScore" data-action="retryScore" hidden>重试</button><button data-action="rank">'+svg('cup')+'全服榜</button></div>'+
+  '<div class="resultBtns">'+btn('restart','再跑一次','retry',true)+btn('home','回到首页','home')+'</div>');
+ if(champion)display(el('rivalName'),champion.badge);
+ updateResult();
 }
 function howTo(){
  const keyboard=(...words)=>words.map(w=>'<kbd>'+w+'</kbd>').join('');
  const r=(name,...keys)=>row(name,keyboard(...keys));
  modal('help','玩法说明',
-   '<p>沿着彩虹桥跑完一圈。'+(prefs.auto?'小车会自动巡航，按住油门能跑得更快。':'按住油门出发。')+'提前转向，绕过路障和摆锤。</p>'+
+   '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游走右侧彩虹桥，绕过五座浮岛后回到雪城。')+(prefs.auto?'小车会自动巡航，按住油门能跑得更快。':'按住油门出发。')+'提前转向，绕过路障和摆锤。使用氮气时能撞飞硬路障，会损失部分车速。</p>'+
    (usingTouch?'<p><b>左手转向，右手踩油门或漂移。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
-    r('左右转向','A','D','←','→')+r('油门 / 刹车','W','S')+r('按住漂移，松开小喷','空格')+r('氮气加速','Shift')+r('回到赛道 / 暂停','R','Esc'))+
+    r('左右转向','A','D','←','→')+r('油门 / 刹车','W','S')+r('按住漂移，松开小喷','空格')+r('氮气加速 / 使用道具','Shift','E')+r('回到赛道 / 暂停','R','Esc'))+
    '<p><b>漂移和加速带可以蓄氮。</b>过弯时按住漂移，出现“松开小喷”后松手，还能获得一段加速。</p>'+
-   '<p><b>节拍四连</b>　看车顶小横条，菱形到达亮格时按对应的 '+keyboard('J','K')+'。跟随钢琴连续命中四拍，额外获得一次氮气。按错或漏拍等下一组即可。</p>'+
-   (usingTouch?'<p>可直接按屏幕下方的 J、K，也可以点车顶对应的亮格。</p>':'')+
+   '<p><b>节拍四连</b>　菱形到亮格时，'+(usingTouch?'点音符键或车顶横条':'按 '+keyboard('J'))+'。连续命中四拍就能攒一瓶额外氮气。</p>'+
+   '<p><b>道具</b>　'+(usingTouch?'点方向键上方的道具':'按 '+keyboard('E'))+' 使用。仅存一个，新道具会替换旧的。磁铁吸金，炸弹清除前方路障，无敌可穿过路障和摆锤，爆发比氮气更快、更短。</p>'+
+   '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。各级需累计跑完 1、2、3、5 圈，分别花费 30、100、170、300 枚金币。升满级共 600 枚，解锁曜影 GT。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
+   '<p><b>游客存档</b>　车手凭证保存在当前浏览器。清除站点数据后将无法找回原车库。关闭全服排名后，练习金币独立保存。</p>'+
    btn('back','知道了','check',true));
 }
-const labels={quality:'画质',laps:'圈数',auto:'自动巡航',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
+const labels={online:'全服排名与云端车库',quality:'画质',laps:'圈数',auto:'自动巡航',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
 function pref(key,choices,disable=false){
  let val=prefs[key],attrs=' data-opt="'+key+'" '+(disable?'disabled':'');
  let input=choices?'<select'+attrs+'>'+choices.map(([v,t])=>'<option value="'+v+'"'+(val==v?' selected':'')+'>'+t+'</option>').join('')+'</select>':
@@ -255,27 +307,47 @@ function settings(){
    pref('quality',[['auto','自动'],['low','流畅'],['medium','均衡'],['high','精细']])+
    (!racing?pref('laps',[[1,'1 圈'],[3,'3 圈']]):'')+
    pref('music')+pref('sfx')+pref('auto')+pref('assist')+pref('combo')+pref('map')+
-   (!racing?pref('orbit'):'')+pref('ghost')+pref('comfort')+
+   (!racing?pref('online')+pref('orbit'):'')+pref('ghost')+pref('comfort')+
    pref('touch',[['auto','自动'],['on','显示'],['off','隐藏']])+pref('fps')+
-   '<p class="quiet">'+(sound.warning||'原创配乐《跳过云朵》 · 120 BPM')+'<br>圈速和影车仅保存在这台设备的浏览器里。</p>');
+   '<p class="quiet">'+(sound.warning||'原创配乐《跳过云朵》 · 120 BPM')+'<br>联网完赛会提交本局驾驶操作。公开榜展示随机车手名、车型、等级和成绩，冠军可供影车挑战。车手凭证仅保存在此浏览器，清除站点数据会丢失。练习车库与全服车库独立。</p>');
 }
 sheet.addEventListener('input',e=>{
  let n=e.target,key=n.dataset.opt;if(!key||!Object.hasOwn(labels,key))return;
  prefs[key]=n.type==='checkbox'?n.checked:n.type==='range'||key==='laps'?+n.value:n.value;
  if(key==='quality'||key==='fps')configure();
  if(key==='touch')touchMode();
- if(key==='combo')qte=new Combo(kart,Math.random,(kind,value)=>sound.event(kind,value));
+ if(key==='online'&&prefs.online)league.connect();
  if(key==='music'||key==='sfx'){if(prefs[key]>0)prefs.mute=false;setSound()}
  if(key==='comfort'&&prefs.comfort&&phase==='orbit')skip();
- if(key==='auto'||key==='assist')kart.prefs=prefs;
+ if(key==='online')menus.refresh();
  optionSave();
 });
 sheet.addEventListener('click',e=>{
  const cmd=e.target.closest('button')?.dataset.action;
- if(cmd)({resume,settings,help:howTo,restart:start,home,back:closeSheet,return:()=>{kart.recoverKart();resume()}})[cmd]?.();
+ if(cmd)({resume,settings,retryScore,rank:()=>menus.ranks(),help:howTo,restart:start,home,back:closeSheet,return:()=>{resume();pending|=RESET}})[cmd]?.();
 });
+menus=paddock({league,prefs,modal,closeSheet,save:optionSave,dialog:()=>dialog,
+ preview:index=>{kart.car=index;dirty=true},
+ challenge:(route,laps,ghost)=>{
+   prefs.route=route;prefs.laps=laps;optionSave();champion=ghost;start();
+ }});
+el('ranks').onclick=()=>{clickSound();menus.ranks()};
+el('garage').onclick=()=>{clickSound();menus.garage()};
 el('exit').onclick=closeSheet;
-overlay.onclick=e=>{if(e.target===overlay&&dialog!=='result')closeSheet()};
+let orbitDrag=null;
+el('turnCar').onclick=()=>{clickSound();director.turn-=Math.PI};
+overlay.onpointerdown=e=>{
+ if(dialog!=='garage'||e.target!==overlay||orbitDrag||e.button!==0)return;
+ overlay.setPointerCapture(e.pointerId);
+ orbitDrag={id:e.pointerId,x:e.clientX,origin:director.yaw};
+};
+overlay.onpointermove=e=>{
+ if(orbitDrag?.id!==e.pointerId||dialog!=='garage')return;
+ const span=Math.max(230,Math.min(innerWidth*.82,innerHeight*.89));
+ director.yaw=director.turn=orbitDrag.origin+(e.clientX-orbitDrag.x)*Math.PI/span;
+};
+overlay.onlostpointercapture=()=>{orbitDrag=null};
+overlay.onclick=e=>{if(e.target===overlay&&dialog!=='result'&&dialog!=='garage')closeSheet()};
 el('options').onclick=()=>{clickSound();settings()};
 el('guide').onclick=()=>{clickSound();howTo()};
 el('pause').onclick=pause;
@@ -296,24 +368,33 @@ document.addEventListener('fullscreenchange',()=>{
  b.setAttribute('aria-label',document.fullscreenElement?'退出全屏':'全屏');dirty=true;
 });
 function release(){
- pressed.clear();held.clear();for(let n of document.querySelectorAll('.circle.down'))n.classList.remove('down');
+ pressed.clear();held.clear();steering.clear();touchSteer=0;pending=0;for(let n of document.querySelectorAll('.circle.down'))n.classList.remove('down');
 }
 function nitro(){
  if(phase!=='race'||dialog)return;
- if(!kart.nitro()){
-   if(kart.air)toast('落地后可以加速',.71);
-   else if(!kart.bonus&&kart.energy<.332)toast('氮气不足',.83);
- }
+ if(kart.air)toast('落地后可以加速',.71);
+ else if(!kart.bonus&&kart.energy<.332)toast('氮气不足',.83);
+ else if(kart.nitrous>.12||kart.burst)toast('已在加速',.53);
+ else if(kart.bump>.18)toast('碰撞恢复中',.5);
+ else pending|=BOOST;
 }
-function tap(code){
- if(phase==='race'&&prefs.combo&&!dialog)qte.hit(code,sound.time);
+function use(){
+ if(phase!=='race'||dialog)return;
+ if(!kart.slot){toast('拾取彩色道具后使用',.87);return}
+ if(kart.slot==='bomb'&&!kart.track.groups.some(g=>g.s>=kart.s-1.5&&g.s<=kart.s+85&&!kart.fallen.has(g.members[0]))){
+   toast('85 米内无硬路障',.86);return;
+ }
+ pending|=USE;
+}
+function tap(){
+ if(phase==='race'&&prefs.combo&&!dialog&&qte.active)pending|=TAP;
 }
 const on=(name,...keys)=>keys.some(key=>pressed.has(key))||[...held.values()].some(n=>n.dataset.hold===name);
 function input(){
- const steer=+on('right','ArrowRight','KeyD')-on('left','ArrowLeft','KeyA');
+ const steer=steering.size?touchSteer:(+on('right','ArrowRight','KeyD')-on('left','ArrowLeft','KeyA'));
  return {steer,gas:on('gas','KeyW','ArrowUp'),brake:on('brake','KeyS','ArrowDown'),drift:on('drift','Space')};
 }
-const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyR','KeyP','Space','KeyJ','KeyK','ShiftLeft','ShiftRight','Enter'];
+const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyR','KeyP','Space','KeyJ','KeyE','ShiftLeft','ShiftRight','Enter'];
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
  const c=e.code;
@@ -324,8 +405,9 @@ window.addEventListener('keydown',e=>{
  if(c==='KeyM'){if(!e.repeat)mute();return}
  if(c==='KeyF'){if(document.fullscreenEnabled&&!e.repeat)fullscreen();return}
  if(dialog){
+   if(dialog==='garage'&&(c==='ArrowRight'||c==='ArrowLeft')){e.preventDefault();director.turn+=(c==='ArrowRight'?1:-1)*Math.PI/8;return}
    if(c==='Tab'){
-    let focusable=[...el('modal').querySelectorAll('button:not([hidden]),input,select')];
+    let focusable=[...el('modal').querySelectorAll('button:enabled:not([hidden]),input:enabled,select:enabled')];
     if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1).focus()}
     else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus()}
    }
@@ -341,8 +423,9 @@ window.addEventListener('keydown',e=>{
  }else if(phase==='orbit'&&(c==='Enter'||c==='Space'))skip();
  else if(phase==='race'){
    if(c.startsWith('Shift'))nitro();
-   if(c==='KeyR')kart.recoverKart();
-   if(c==='KeyJ'||c==='KeyK')tap(+(c==='KeyK'));
+   if(c==='KeyR')pending|=RESET;
+   if(c==='KeyE')use();
+   if(c==='KeyJ')tap();
  }
 });
 window.addEventListener('keyup',e=>pressed.delete(e.code));
@@ -352,20 +435,38 @@ game.addEventListener('pointerdown',e=>{
  if(!b||dialog||!gaming())return;
  e.preventDefault();b.setPointerCapture(e.pointerId);
  if(b.dataset.hold)held.set(e.pointerId,b);
- if(b.dataset.beat!==undefined)tap(+b.dataset.beat);
+ if(b.closest('#steer')){
+   const r=el('steer').getBoundingClientRect();
+   steering.set(e.pointerId,{x:r.left+r.width/2,unit:r.width/4,value:b.dataset.hold==='right'?1:-1});
+   updateSteer(e,true);
+ }
+ if(b.dataset.beat!==undefined)tap();
+ if(b.dataset.act==='item')use();
  if(b.dataset.act==='nitro')nitro();
  b.classList.add('down');
 });
+function paintSteer(){
+ touchSteer=[...steering.values()].at(-1)?.value??0;
+ for(const n of el('steer').children)n.classList.toggle('down',n.dataset.hold==='left'?touchSteer<0:touchSteer>0);
+}
+function updateSteer(e,initial=false){
+ const s=steering.get(e.pointerId);
+ if(!s||dialog)return;
+ const d=(e.clientX-s.x)/s.unit;
+ s.value=Math.abs(d)<.12&&!initial?0:Math.sign(d||s.value)*clamp((Math.abs(d)-.08)*1.11,initial?.58:.2,1);
+ paintSteer();
+}
+game.addEventListener('pointermove',e=>{if(steering.has(e.pointerId))updateSteer(e)});
 function releasePointer(e){
  const n=held.get(e.pointerId)||e.target.closest?.('.circle');
  held.delete(e.pointerId);if(n&&![...held.values()].includes(n))n.classList.remove('down');
+ if(steering.delete(e.pointerId))paintSteer();
 }
 for(let name of ['pointerup','pointercancel','lostpointercapture'])game.addEventListener(name,releasePointer);
-el('pulses').onpointerdown=e=>{
- if(!qte.active)return;
- const i=[...el('pulses').querySelectorAll('span')].indexOf(e.target);
- if(i>=0){e.preventDefault();tap(qte.queue[i])}
-};
+el('pulses').onpointerdown=e=>{if(qte.active){e.preventDefault();tap()}};
+const rotated=()=>{release();dirty=true;touchMode()};
+screen.orientation?.addEventListener?.('change',rotated);
+matchMedia('(orientation: portrait)').addEventListener?.('change',rotated);
 game.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('blur',()=>{release();if(gaming()&&!dialog)pause()});
 document.addEventListener('visibilitychange',()=>{
@@ -389,19 +490,28 @@ function advance(dt){
    const remaining=clamp(Math.ceil(go-song),0,3);
    numeral(remaining,song);
    if(!remaining){
-     showPhase('race');accum=0;
+     drive.offset=Math.round(go/H);showPhase('race');accum=0;
+     if(champion)toast('挑战 '+champion.badge,1.9);
      if(!prefs.auto)toast(usingTouch?'按住油门出发':'按住 W 出发',2.1);
    }
  }
  if(phase==='race'){
     if(loaded.size<10&&need()){buffer();return}
-    accum=Math.min(.206,accum+dt);
+    // Integrate against the audio transport so browser FPS cannot shift a four-beat sequence.
+    const goal=Math.max(0,Math.floor(song/H)-drive.offset);
     const cmd=input();
-    while(accum>=H&&!kart.done){
-      kart.step(cmd,H);accum-=H;
+    let budget=72;
+    while(drive.tick<goal&&!kart.done&&budget-->0){
+      const last=drive.tick+1===goal;
+      drive.push(encode(cmd,prefs,last?pending:pending&~TAP));
+      pending=last?0:pending&TAP;
       if(!kart.done)replay.record(kart);
     }
-    if(prefs.combo)qte.tick(song);
+    if(kart.done&&currentRun&&!currentRun.submitted){
+      currentRun.submitted=true;
+      const run=currentRun;
+      league.finish(run,kart,drive).catch(()=>{run.status='成绩待同步';updateResult()});
+    }
  }
  if(phase==='win'&&worldTime-finishTime>1.23){results();return}
  if(!el('count').hidden&&song>countLeft)el('count').hidden=true;
@@ -411,7 +521,7 @@ function advance(dt){
 }
 function frame(t){
  if(!ready||document.hidden){then=t;requestAnimationFrame(frame);return}
- const sleeping=!!dialog||phase==='buffer';
+ const sleeping=(!!dialog&&dialog!=='garage')||phase==='buffer';
  if(sleeping&&!dirty){then=t;requestAnimationFrame(frame);return}
  let elapsed=(t-then)*.001;
  if(!dirty&&!sleeping&&elapsed<(phase==='menu'?1/44:1/94)-.0007){requestAnimationFrame(frame);return}
@@ -419,13 +529,18 @@ function frame(t){
  try{
    if(!sleeping)advance(dt);
    if(dirty)resize();
-   let p=phase==='buffer'?queued:phase;
+   let p=dialog==='garage'?'garage':phase==='buffer'?queued:phase;
    let cam=director.view(kart,game.clientWidth/game.clientHeight,p,worldTime,dt,(sound.time-orbitStart)/6,prefs.comfort);
-   let ghost=prefs.ghost&&p==='race'?replay.ghost(kart):null;
-   painter.paint(kart,cam,worldTime,dt,{menu:p==='menu'||p==='result',orbit:p==='orbit',comfort:prefs.comfort,ghost});
+   let ghost=(champion||prefs.ghost)&&p==='race'?replay.ghost(kart):null;
+   painter.paint(kart,cam,worldTime,dt,{menu:p==='menu'||p==='result'||p==='garage',showcase:p==='garage',orbit:p==='orbit',comfort:prefs.comfort,ghost});
    if(p==='race'||p==='countdown'){
-     updateHUD(kart,worldTime,prefs);
-     beatHUD(qte,cam,painter.car,prefs.combo&&p==='race',usingTouch);
+     updateHUD(kart,worldTime,prefs,ghost,champion);
+     if(demo){
+       const data=el('telemetry');data.hidden=false;
+       display(data,'程序试跑　'+kart.s.toFixed(2)+' m　横向 '+kart.u.toFixed(2)+' m　横移 '+(kart.v*Math.sin(kart.angle)).toFixed(2)+' m/s');
+     }
+     const ahead=ghost&&(ghost.lap-kart.lap)*kart.track.length+ghost.s-kart.s>1;
+     beatHUD(qte,cam,painter.car,prefs.combo&&p==='race',usingTouch,ahead?painter.rival:null);
    }
    if(!sleeping)fps(t);
  }catch(e){console.error(e);fail('赛车画面暂停。请重新加载。 '+e.message,true)}
@@ -433,5 +548,5 @@ function frame(t){
 }
 try{
  painter=new Painter(canvas);configure();touchMode();setSound();progress();
- worker.postMessage({short:prefs.route});requestAnimationFrame(frame);
+ worker.postMessage({short:prefs.route,menu:true});requestAnimationFrame(frame);
 }catch(e){console.error(e);fail(e.message,true)}

@@ -117,7 +117,19 @@ export class Effects extends Sheets{
  }
  burst(kind,k,rig){
    if(!rig)return;
-   let n=kind==='finish'||kind==='lap'?140:kind==='cone'?10:kind==='land'?24:22;
+   if(kind==='bomb'&&k.blast){
+      const s=k.blast.s,p=k.track.at(s);
+      for(let j=0;j<58;j++){
+        const a=j*.81,v=4+Math.random()*8;
+        this.puffs.push({kind:j%3?'spark':'dust',p:[p.x,p.y,p.z+.8],vel:[Math.cos(a)*v,Math.sin(a)*v,2+Math.random()*9],c:j%3?gold:coral,t:0,life:.44+Math.random()*.39,r:.15+Math.random()*.41});
+      }
+      return;
+    }
+    if(kind==='coin'||kind==='pickup'){
+      for(let j=0;j<7;j++)this.puffs.push({kind:'spark',p:point(rig,[(Math.random()-.5)*2.8,-.5,.9]),vel:[Math.random()*3-1.5,Math.random()*2,Math.random()*4+1],c:kind==='coin'?gold:aqua,t:0,life:.33,r:.066+Math.random()*.075});
+      return;
+    }
+    let n=kind==='finish'||kind==='lap'?140:kind==='cone'?10:kind==='land'?24:22;
    let celebrate=kind==='finish'||kind==='lap';
    for(let j=0;j<n;j++){
     let dust=kind==='land',s=Math.random()<.5?-1:1;
@@ -166,6 +178,24 @@ export class Effects extends Sheets{
     if(petals)this.quad(p,mul(cam.x,r*Math.sin(now*4+j)),mul(add(cam.y,cam.x,Math.sin(j+now)),r*.76),j%2?[1,.81,.88]:rose,a,8);
     else this.dot(p,r,white,a*.813,winter?8:7);
    }
+   if(k.shield>0||k.magnet>0){
+     for(let n=0;n<2;n++){
+       if(n===0?!k.shield:!k.magnet)continue;
+       const c=n?rose:aqua;let prev;
+       for(let j=0;j<=40;j++){
+         let a=j*Math.PI/20+3*now+n;
+         const pt=point(rig,[1.82*Math.sin(a),2.04*Math.cos(a),n?.47:1.14+.57*Math.cos(a*2+now*4)]);
+         if(prev)this.line(prev,pt,.046,c,.91,2,Z);
+         if(j%5===0)this.dot(pt,.088,c,.94,7);
+         prev=pt;
+       }
+     }
+     if(k.shield>0)this.dot(point(rig,[0,0,1.18]),2.34,aqua,.185,4);
+   }
+   if(k.blast&&k.clock-k.blast.at<.48){
+     let f=(k.clock-k.blast.at)/.48,p=k.track.at(k.blast.s);
+     this.dot([p.x,p.y,p.z+1],5.4*Math.sqrt(f),gold,(1-f)*.88,4);
+   }
    for(let q of this.tracks)this.line(q.a,q.b,.131,[.086,.123,.202],.49*smooth(1.95,.56,now-q.t),2,unit(cross(sub(q.a,q.b),Z)));
    for(let p of this.puffs){
      let f=p.t/p.life;
@@ -180,9 +210,9 @@ export class Effects extends Sheets{
      const rear=unit(sub(point(rig,[0,1,0]),point(rig,[0,0,0])));
      let hot=power*(.877+.094*Math.sin(now*137+s)+.073*Math.cos(now*57+s));
      if(power>.04){
-       let end=add(add(v,rear,hot*2.831),Z,.121*Math.sin(now*31+s)*power);
-       this.line(v,end,.267*hot,[1,.55,.071],.957,3);
-       this.line(v,add(v,sub(end,v),.618),.125*hot,[1,.974,.51],1.,3);
+       let end=add(add(v,rear,hot*(k.burst?4.3:2.831)),Z,.121*Math.sin(now*31+s)*power);
+       this.line(v,end,.267*hot,k.burst?[.56,.27,1.]:[1,.55,.071],.957,3);
+       this.line(v,add(v,sub(end,v),.618),.125*hot,k.burst?aqua:[1,.974,.51],1.,3);
        this.dot(add(v,rear,.268),.358*hot,gold,.82);
        this.dot(add(v,rear,.081),.136*hot,[1,1,.935],.907,8);
        for(let j=0;j<9;j++){
