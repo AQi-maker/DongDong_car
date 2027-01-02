@@ -4,6 +4,7 @@ import {Director} from './director.js';
 import {Drive,encode,BOOST,RESET,TAP,USE} from './drive.js';
 import {items} from './racing.js';
 import {League} from './league.js';
+import {transferPanel,sendSave} from './handoff.js?v=7';
 import {paddock} from './paddock.js';
 import {Soundtrack} from './sound.js';
 import {Replay,read,write,best,demo} from './records.js';
@@ -316,6 +317,7 @@ function pref(key,choices,disable=false){
 function settings(){
  const racing=gaming();
  modal('settings','设置',
+   (!racing&&!demo?transferPanel():'')+
    pref('quality',[['auto','自动'],['low','流畅'],['medium','均衡'],['high','精细']])+
    (!racing?pref('laps',[[1,'1 圈'],[3,'3 圈']]):'')+
    pref('music')+pref('sfx')+pref('auto')+pref('assist')+pref('combo')+pref('map')+
@@ -336,7 +338,7 @@ sheet.addEventListener('input',e=>{
 });
 sheet.addEventListener('click',e=>{
  const cmd=e.target.closest('button')?.dataset.action;
- if(cmd)({resume,settings,retryScore,rank:()=>menus.ranks(),help:howTo,restart:start,home,back:closeSheet,return:()=>{resume();pending|=RESET}})[cmd]?.();
+ if(cmd)({resume,settings,carry:()=>sendSave(league),retryScore,rank:()=>menus.ranks(),help:howTo,restart:start,home,back:closeSheet,return:()=>{resume();pending|=RESET}})[cmd]?.();
 });
 menus=paddock({league,prefs,modal,closeSheet,save:optionSave,dialog:()=>dialog,
  preview:index=>{kart.car=index;dirty=true},
