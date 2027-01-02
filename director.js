@@ -1,6 +1,20 @@
 import {pose,smooth,mix,clamp,follow,TAU} from './motion.js';
 import {X,Y,Z,add,sub,dot,dir,v3,right,mul,cross,unit,camera,lerp,basis,at,rotation,pivot,mm} from './math.js';
 
+// A bend warning gives the driver time to get ready. The steering cue comes
+// later on the inside line, where an early turn would scrape the guardrail.
+export function driftCue(k){
+ if(k.air||k.slide>=.26||k.v<=22)return null;
+ const preview=clamp(k.v*1.48,38,68);
+ for(const turn of k.track.driftTurns||[]){
+   const ahead=turn.entry-k.s;
+   if(ahead<=-5||ahead>=preview)continue;
+   const inside=clamp((k.u*turn.sign-2)*2.15,0,9);
+   return {sign:turn.sign,now:ahead<clamp(k.v*.5,11,18)-inside};
+ }
+ return null;
+}
+
 // Both axles are independent of the sprung chassis. Inner and outer wheels
 // follow different radii, and the front knuckles take on a little caster camber.
 export function frontWheels(steer){

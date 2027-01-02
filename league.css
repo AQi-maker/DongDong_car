@@ -309,6 +309,7 @@ body.touch #telemetry{top:28%;bottom:auto;font-size:10px}
 .boostStat.super b:before{background:#9563f3}
 .boostStat strong{font-size:clamp(14px,4.2cqi,18px);white-space:nowrap;text-align:right}
 .boostStat em{font-size:clamp(10px,2.85cqi,12px);font-style:normal;color:#405c7e;letter-spacing:0}
+#drift.turnAhead{color:#c1f7ff;font-style:normal;letter-spacing:0}
 #drift.turnHint{color:#ffed7f;font-style:normal;letter-spacing:0}
 [data-hold=drift].turnHint:not(.down){background:#693f18e8;color:#fff4b9;box-shadow:inset 0 0 0 2px #ffe495,0 0 12px #ffae2ba8}
 @media(max-height:740px) and (orientation:portrait),(max-height:450px) and (orientation:landscape){
