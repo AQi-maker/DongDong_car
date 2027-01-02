@@ -2,6 +2,31 @@
 import {MeshoptDecoder as D} from './decoder.js';
 const readText=bytes=>JSON.parse(new TextDecoder().decode(bytes));
 const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+// Pass compact progress messages to the UI while retaining the original compressed bytes.
+// Browsers without a readable response stream still decode and publish complete packs.
+let courseBytes=0;
+async function readPack(rep,key){
+ const stream=rep.body;
+ if(key==='course'||!stream?.getReader)return new Uint8Array(await rep.arrayBuffer());
+ const reader=stream.getReader(),chunks=[];
+ let received=0,pending=null;
+ const report=()=>{pending=null;postMessage({type:'transfer',key,received})};
+ try{
+   for(;;){
+     const {done,value}=await reader.read();
+     if(done)break;
+     chunks.push(value);received+=value.byteLength;
+     // Publish the latest count even when this chunk is followed by a network stall.
+     if(pending===null)pending=setTimeout(report,60);
+   }
+ }finally{clearTimeout(pending);reader.releaseLock()}
+ report();
+ if(chunks.length===1)return chunks[0];
+ const bytes=new Uint8Array(received);
+ let off=0;
+ for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.byteLength}
+ return bytes;
+}
 async function get(name){
  let error;
  for(let attempt=0;attempt<3;attempt++){
@@ -12,7 +37,8 @@ async function get(name){
     const version=8;
     const rep=await fetch('./data/'+name+'.track?v='+version,{signal:timeout.signal,cache:attempt?'reload':'default'});
     if(!rep.ok)throw Error('HTTP '+rep.status+' · '+name);
-    bytes=new Uint8Array(await rep.arrayBuffer());
+    bytes=await readPack(rep,name);
+    if(name==='course')courseBytes=bytes.byteLength;
    }finally{clearTimeout(stop)}
    if(bytes[0]===31&&bytes[1]===139){
     if(self.DecompressionStream){
@@ -52,7 +78,7 @@ onmessage=async e=>{
  try{
   if(!received.has('course')){
    let info=readText(await get('course'));
-   postMessage({type:'course',info});received.add('course')
+   postMessage({type:'course',info,courseBytes});received.add('course')
   }
   await D.ready;
   while(received.size<11){

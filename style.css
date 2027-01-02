@@ -114,14 +114,109 @@ body.touch #speed{justify-content:center}
 body.touch #speed strong{font-size:2.57em}
 
 #overlay{display:flex}
-#loadBox,#overlay{z-index:7;align-items:center;justify-content:center;background:#06173191;backdrop-filter:blur(10px)}
-#loadBox{flex-direction:column;gap:18px;background:radial-gradient(ellipse at 40% 12%,#69d2ff 0,#3787dd 39%,#1b408c 100%);color:#fff}
-#loadBox img{width:min(72vw,478px);margin-bottom:8px}
-#loadBox .bar{width:min(58vw,352px);height:10px;border-radius:10px;background:#082d698c;padding:2px;box-shadow:0px 0px 0 1px #ffffff4d}
-#barFill{background:linear-gradient(25deg,#ffbf32,#ffec64);transition:transform .28s}
-#loadMsg{font-size:clamp(14px,1.21vw,20px);max-width:min(85vw,520px);overflow-wrap:anywhere;text-align:center;padding:0 .5em}
-[data-screen=buffer] #loadBox{background:#071934b0}
-[data-screen=buffer] #loadBox img{width:min(56vw,366px)}
+#overlay{z-index:7;align-items:center;justify-content:center;background:#06173191;backdrop-filter:blur(10px)}
+/* The sky poster and its animated pieces never wait for a WebGL context. */
+#loadBox{z-index:7;isolation:isolate;align-items:center;justify-content:flex-end;flex-direction:column;overflow:hidden;color:white;background:linear-gradient(#1d88f5,#82defb 51%,#6278ee 80%);--base:max(7.6vh,env(safe-area-inset-bottom));--lane:clamp(14px,min(1.66vw,2.85vh),35px);--racer:min(49vw,84vh)}
+#loadBox svg{stroke:none;width:100%;height:auto}
+#loadBox .skyStage,#loadBox .skyVista,#loadBox .skyVista:after{position:absolute;inset:0;pointer-events:none}
+#loadBox .skyStage{overflow:hidden}
+#loadBox .skyVista{background:url('./skyway.svg') center center/100% 100% no-repeat;width:max(100%,140vh);left:57%;transform:translateX(-57%)}
+#loadBox .skyVista:after{content:"";background:linear-gradient(transparent 65%,#1652c246 73%,#073898e3 91%,#071d64f5)}
+#loadBox .launchLogo{position:absolute;width:min(44.4vw,81vh);height:auto;top:34%;left:26.6%;transform:translate(-50%,-50%) rotate(-3deg);filter:drop-shadow(0 .6vh 0 #0746b455) drop-shadow(0 1.7vh 2vh #1161b846)}
+#loadBox .skyRacer{position:absolute;left:71%;top:43%;width:var(--racer);transform:translate(-50%,-50%);isolation:isolate}
+.skyRacer:before{position:absolute;content:"";z-index:-1;inset:67% 0 -7% -5%;border-radius:50%;background:radial-gradient(ellipse closest-side,#04288897,transparent);transform:rotate(-7deg)}
+.skyRacer img{width:100%;height:auto;display:block;animation:kartHang 3.4s ease-in-out infinite;filter:drop-shadow(.3vh 1.25vh .8vh #03379233)}
+#loadBox .aerostat{position:absolute;width:clamp(44px,min(7.4vw,12vh),190px);left:47%;top:5%;animation:balloon 6s ease-in-out infinite;transform-origin:50% 72%}
+#loadBox .bonusRun{position:absolute;left:19%;top:56%;width:min(23vw,41vh);filter:drop-shadow(0 .58vh .21vh #77306c42);animation:bonusFloat 2.6s ease-in-out infinite}
+@keyframes bonusFloat{0%,100%{transform:translateY(-2%)}50%{transform:translateY(3%)}}
+.launchStreaks{position:absolute;inset:0;transform:rotate(-13deg);opacity:.86}
+.launchStreaks i{position:absolute;top:46%;right:-6%;width:29%;height:1.5%;clip-path:polygon(0 60%,90% 0,100% 100%);background:#fff9d8;animation:slipstream 1.9s linear infinite}
+.launchStreaks i:nth-child(2){top:54%;width:22%;height:1%;animation-delay:-.9s}
+.launchStreaks i:nth-child(3){top:60%;width:45%;height:1.6%;animation-delay:-.5s}
+#loadBox .glint{position:absolute;width:min(3.1vw,5vh);aspect-ratio:1;background:#fff;clip-path:polygon(50% 0,60% 33%,69% 41%,100% 50%,69% 58%,59% 69%,50% 100%,40% 68%,30% 58%,0 50%,29% 41%,41% 31%);animation:gleam 2.9s ease-in-out infinite}
+#loadBox .g1{left:7%;top:15%;animation-delay:-.62s}
+#loadBox .g2{right:9%;top:27%;animation-delay:-1.2s}
+#loadBox .g3{left:37%;top:56%;width:min(2.1vw,3.1vh);animation-delay:-2s}
+#loadBox .g4{left:53%;top:45%;width:min(2.3vw,3.4vh);animation-delay:-1.65s}
+.launchDock{width:min(78vw,128vh);position:relative;margin-bottom:var(--base);font-size:clamp(15px,min(1.6vw,2.68vh),34px);font-weight:850;text-shadow:0 2px 0 #0c3083}
+#loadMeter{--amount:0%;position:relative;display:flex;align-items:center;height:var(--lane);border-radius:99px;background:#0b2563;box-shadow:0 0 0 2px #d3f8ff,0 .2em 0 .1em #03194e,0 .41em 1em #00187191}
+.runway{display:block;position:relative;flex:1;margin:0 3px;border-radius:inherit;height:calc(100% - 6px);background:repeating-linear-gradient(-60deg,#315392 0 .75em,#243d7a .75em 1.45em);overflow:hidden}
+#barFill{position:relative;transform:none;width:var(--amount);background:linear-gradient(#fffbc0,#ffe958 28%,#ffcb2b 70%,#ff9217);transition:width .22s linear;overflow:hidden}
+#barFill:after{content:"";position:absolute;inset:0 -3em;background:repeating-linear-gradient(-60deg,#fffbeb42 0 .72em,transparent .72em 1.45em);animation:rushLine 1s linear infinite}
+#loadBox .paceCar{position:absolute;bottom:88%;width:clamp(53px,min(7.15vw,11.9vh),149px);left:var(--amount);transform:translateX(-55%);transition:left .22s linear;filter:drop-shadow(0 .13em .09em #06236573)}
+#loadBox .paceCar svg{display:block;animation:racing .48s ease-in-out infinite;transform-origin:50% 90%}
+#loadBox .chequer{position:absolute;bottom:88%;left:99.3%;width:clamp(33px,min(4.5vw,7.7vh),120px);filter:drop-shadow(0 .2em .15em #0b399461)}
+.launchReadout{display:flex;align-items:center;min-height:1.63em;margin-top:.61em;padding:0 .12em;line-height:1.2;gap:.47em}
+#loadBox .launchReadout svg{width:1.36em;height:1.05em;color:#8befff}
+#loadMsg{overflow-wrap:anywhere;letter-spacing:.07em}
+#loadPercent{margin-left:auto;font:italic 1000 1.62em/.99 var(--num);font-variant-numeric:tabular-nums;color:#ffed88;letter-spacing:-.035em;text-shadow:.046em .09em 0 #052667;-webkit-text-stroke:.016em}
+.launchDots{display:flex;gap:.22em;align-self:center;transform:translateY(.27em)}
+.launchDots i{border-radius:50%;background:white;width:.235em;height:.235em;animation:loadDot 1.14s ease-in-out infinite}
+.launchDots i:nth-child(2){animation-delay:.15s}
+.launchDots i:nth-child(3){animation-delay:.3s}
+#loadBox.depart{display:flex;animation:depart .36s ease-in both;pointer-events:none}
+#loadBox.depart .skyRacer img{animation:leap .38s ease-in both}
+#loadBox.depart .launchDots{display:none}
+[data-screen=buffer] #loadBox{background:linear-gradient(transparent 32%,#08236b52 65%,#07174196);--base:max(5.25vh,env(safe-area-inset-bottom))}
+[data-screen=buffer] #loadBox .skyStage{display:none}
+[data-screen=buffer] .launchDock{width:min(83%,510px);font-size:clamp(14px,1.2vw,19px);padding:2.6em 2.25em .86em;background:linear-gradient(125deg,#0a3b8bef,#101f5af5);border-radius:1.34em;border:2px solid #c4edffbf;box-shadow:0 9px 27px #06205b4d}
+[data-screen=buffer] #loadBox .paceCar{width:3.65em}
+[data-screen=buffer] #loadBox .chequer{width:2em;left:98.6%}
+[data-screen=buffer] #loadMeter{height:.94em;min-height:12px}
+#loadBox.problem{background:#0a3273;justify-content:center}
+#loadBox.problem .skyStage{opacity:.68;filter:brightness(.68)}
+#loadBox.problem .launchDock{width:min(90%,480px);margin:0;padding:1.4em;background:#0e2858f5;border:2px solid #cef4ff;border-radius:24px;display:flex;align-items:center;gap:1.15em;flex-direction:column;font-size:clamp(15px,1.4vw,22px)}
+#loadBox.problem :is(#loadMeter,.launchDots,#loadPercent,.launchReadout svg){display:none}
+#loadBox.problem .launchReadout{margin:0;text-align:center;line-height:1.56;max-height:42vh;overflow:auto;touch-action:pan-y;font-weight:750}
+#retryLoad{background:linear-gradient(#fff18b,#ffc23d);box-shadow:0 3px 0 #d47b32;min-width:56%;color:#0f2a61;font-weight:900}
+@keyframes kartHang{0%,100%{transform:translateY(-.65%) rotate(-1deg)}50%{transform:translateY(.85%) rotate(.7deg)}}
+@keyframes balloon{0%,100%{transform:translateY(-4%) rotate(-7deg)}50%{transform:translateY(7%) rotate(3deg)}}
+@keyframes slipstream{0%{opacity:0;transform:translateX(-18%)}22%{opacity:.8}70%,100%{opacity:0;transform:translateX(70%)}}
+@keyframes gleam{0%,100%{opacity:.4;transform:scale(.55) rotate(0)}47%{opacity:1;transform:scale(1) rotate(20deg)}}
+@keyframes racing{0%,100%{transform:translateY(0)}42%{transform:translateY(-3%) rotate(-2deg)}}
+@keyframes loadDot{0%,70%,100%{transform:translateY(0);opacity:.53}32%{transform:translateY(-.19em);opacity:1}}
+@keyframes rushLine{to{transform:translateX(1.6743em)}}
+@keyframes depart{0%,19%{opacity:1}100%{opacity:0}}
+@keyframes leap{from{transform:translate(0)}to{transform:translate(-21%,5%) rotate(-3deg)}}
+@media(max-aspect-ratio:6/5){
+ #loadBox{--racer:min(69vw,62vh);--base:max(7vh,env(safe-area-inset-bottom))}
+ #loadBox .launchLogo{width:min(65vw,59vh);left:39%;top:19%}
+ #loadBox .skyRacer{left:58%;top:50%}
+ #loadBox .aerostat{left:83%;top:11%;width:min(10vw,9vh)}
+ #loadBox .skyVista{left:50%;transform:translateX(-50%)}
+ .launchDock{width:80vw;font-size:clamp(16px,2.8vw,27px)}
+ #loadBox .bonusRun{left:5%;top:54%;width:23vw}
+ #loadBox .g2{top:37%;right:7%}
+ #loadBox .g3{top:45%;left:19%}
+ #loadBox .paceCar{width:min(12.5vw,11vh)}
+ #loadBox .chequer{width:min(8vw,7.2vh)}
+}
+@media(max-aspect-ratio:4/5){
+ #loadBox{--racer:min(93vw,58vh);--lane:clamp(14px,3vw,23px);--base:max(11.2vh,env(safe-area-inset-bottom))}
+ #loadBox .launchLogo{width:min(88vw,55vh);left:50%;top:17.7%}
+ #loadBox .skyRacer{left:50%;top:51%}
+ #loadBox .aerostat{left:10%;top:29%;width:min(15vw,8vh)}
+ #loadBox .skyVista{width:140vh;left:50%;transform:translateX(-58%)}
+ #loadBox .bonusRun{left:5%;top:65%;width:min(45vw,23vh)}
+ #loadBox .g1{left:15%;top:9%}
+ #loadBox .g2{right:13%;top:31%;width:6vw}
+ #loadBox .g3{left:6%;top:54%;width:7vw}
+ #loadBox .g4{left:77%;top:65%;width:6.2vw}
+ #loadBox .paceCar{width:min(18vw,10vh)}
+ #loadBox .chequer{width:min(9.65vw,6.9vh)}
+ .launchDock{width:81vw;font-size:clamp(15px,4.35vw,22px)}
+ .launchReadout{margin-top:.89em}
+}
+@media(max-height:480px) and (min-aspect-ratio:6/5){
+ #loadBox{--base:max(5.5vh,env(safe-area-inset-bottom));--racer:min(47.5vw,80vh);--lane:clamp(11px,3.45vh,16px)}
+ #loadBox .skyRacer{top:41%;left:70%}
+ .launchDock{width:min(79vw,141vh);font-size:clamp(12px,3.6vh,16px)}
+ .launchReadout{margin-top:.54em}
+ #loadBox .launchLogo{left:27%;width:min(45vw,84vh)}
+ #loadBox .paceCar{width:min(13vh,10.5vw)}
+ #loadBox .chequer{width:min(9vh,7.6vw)}
+}
+#loadBox.still *,#loadBox.still ::after{animation:none!important;transition:none!important}
 #modal{position:relative;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(420px,90vw);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border-radius:28px;background:linear-gradient(156deg,#fff 30%,#e9f6ff);color:var(--ink);padding:26px clamp(19px,3vw,32px) 30px;box-shadow:0 15px 44px #0d214761,0 5px 0 #93c6ef,inset 0 0 0 2px #fff;animation:arrive .17s ease-out;scrollbar-width:thin}
 #modal #exit{position:absolute;right:18px;top:18px;background:#dceafa;box-shadow:none;color:#173769;width:33px}
 #modal h2{font-size:26px;letter-spacing:.03em;margin:0 0 22px;line-height:1.15;font-style:italic;font-weight:1000}

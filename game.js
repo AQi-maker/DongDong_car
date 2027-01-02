@@ -11,7 +11,7 @@ import {Replay,read,write,best,demo} from './records.js';
 import {el,svg,display,beatHUD,updateHUD} from './hud.js';
 const game=el('game'),canvas=el('world'),body=document.body;
 const overlay=el('overlay'),sheet=el('sheet'),label=el('title');
-const worker=new Worker('./loader.js?v=8',{type:'module'});
+const worker=new Worker('./loader.js?v=9',{type:'module'});
 const pointer=matchMedia('(pointer:coarse)');
 // Past versions persisted combo:true even when the player had never opted in.
 const {qteEnabled,...savedOptions}=read('options',{})||{};
@@ -121,7 +121,7 @@ function selectCourse(id){
  el('personal').hidden=!record;
  el('personal').lastElementChild.textContent=record?'个人最佳  '+fmt(record.time)+(prefs.laps===3?' · 3 圈':''):'';
  el('start').querySelector('span').textContent=prefs.laps===3?'开始三圈赛':'开始比赛';
- if(loaded.size<10)worker.postMessage({short:id,menu:true});
+ requestPacks(true);
  setKart();dirty=true;
 }
 function home(){
@@ -134,7 +134,7 @@ function home(){
 }
 function start(){
  if(!ready)return;
- if(loaded.size<10)worker.postMessage({short:prefs.route});
+ requestPacks(false);
  closeDialog();release();setKart();sound.start();currentRun=league.begin(kart);
  orbitStart=sound.time;go=orbitStart+(prefs.orbit&&!prefs.comfort?9:3);
  showPhase(prefs.orbit&&!prefs.comfort?'orbit':'countdown');
@@ -156,27 +156,59 @@ function need(){
    if(s>mark&&!loaded.has(key))return key;
  return '';
 }
+const launch=el('loadBox'),loadMeter=el('loadMeter');
+const packNames={garden:'雪城街景',snow:'雪林弯道',rain:'彩虹桥',candy:'奶糖云堡',bay:'兔耳湾',yarn:'毛线小径',post:'纸箱工坊',sakura:'樱川夏祭'};
+const transferred=Object.create(null);
+let courseBytes=0,lastPercent=-1;
+launch.classList.toggle('still',prefs.comfort);
 function buffer(){
+ launch.classList.remove('depart');
+ launch.removeAttribute('aria-hidden');
+ launch.classList.toggle('still',prefs.comfort);
  queued=phase;sound.pause();release();showPhase('buffer');progress();
 }
 function finishBuffer(){
  if(!queued||need())return;
  const p=queued;queued='';showPhase(p);
+ launch.setAttribute('aria-hidden','true');
  if(document.hidden)pause();else sound.resume();
 }
 function progress(){
- const total=Object.values(sizes).reduce((s,a)=>s+a[0],0)||1;
- let fraction=phase==='loading'?.05+.95*(+loaded.has('kart')*.18+(+loaded.has('start'))*.82):[...loaded].reduce((s,i)=>s+sizes[i][0],0)/total;
- if(loadError){
-   el('loadMsg').textContent=loadError;el('retry').hidden=false;
- }else{
-   el('retry').hidden=true;
-   el('loadMsg').textContent=phase==='loading'?'正在准备起跑区…':'正在加载前方赛道  '+Math.round(fraction*100)+'%';
+ if(phase!=='loading'&&phase!=='buffer')return;
+ const boot=phase==='loading',key=boot?null:need();
+ const weight=k=>sizes[k]?.[0]||0;
+ const count=k=>loaded.has(k)?weight(k):Math.min(weight(k),transferred[k]||0);
+ const total=boot?courseBytes+weight('kart')+weight('start'):weight(key);
+ const bytes=boot?courseBytes+count('kart')+count('start'):count(key);
+ const complete=boot?loaded.has('kart')&&loaded.has('start'):!key;
+ const percent=complete?100:total?Math.min(99,Math.floor(100*bytes/total)):0;
+ const loading=boot?(!courseBytes?'读取赛道':!loaded.has('kart')?'装配赛车':'布置起跑区'):'加载'+(packNames[key]||'前方赛道');
+ const status=loadError||(complete?'准备就绪':loading);
+ display(el('loadMsg'),status);
+ const retry=el('retryLoad');
+ retry.hidden=!loadError;
+ if(loadError)display(retry,fatal?'重新加载':'重新尝试');
+ launch.classList.toggle('problem',!!loadError);
+ if(lastPercent!==percent){
+   loadMeter.style.setProperty('--amount',percent+'%');
+   loadMeter.setAttribute('aria-valuenow',String(percent));
+   display(el('loadPercent'),percent+'%');
+   lastPercent=percent;
  }
- el('barFill').style.transform='scaleX('+fraction+')';
+}
+function enterMenu(){
+ ready=true;progress();home();
+ launch.setAttribute('aria-hidden','true');
+ // Exit over the first rendered menu frame. Never put a timer in front of play.
+ if(!prefs.comfort&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   launch.classList.add('depart');
+   setTimeout(()=>launch.classList.remove('depart'),420);
+ }
 }
 function fail(reason,permanent=false){
  loadError=reason;fatal=permanent;
+ launch.classList.remove('depart');
+ launch.removeAttribute('aria-hidden');
  if(!ready||permanent){
    sound.stop();closeDialog();showPhase('loading');if(permanent)ready=false;
  }
@@ -185,22 +217,37 @@ function fail(reason,permanent=false){
 worker.onmessage=({data:m})=>{
  if(fatal)return;
  try{
+  if(m.type==='transfer'){
+    transferred[m.key]=Math.max(transferred[m.key]||0,m.received);
+    if(phase==='loading'||phase==='buffer')progress();
+    return;
+  }
   if(m.type==='course'){
+    courseBytes=m.courseBytes||0;
     sizes=m.info.files;tracks=m.info.courses.map((data,i)=>new Circuit(data,i));
     painter.fx.init(m.info.clouds);
   }else if(m.type==='mesh'){
     if(!loaded.has(m.key))painter.add(m.key,m.data);
     loaded.add(m.key);
-    if(!ready&&loaded.has('kart')&&loaded.has('start')){ready=true;home()}
+    if(!ready&&loaded.has('kart')&&loaded.has('start'))enterMenu();
     if(queued)finishBuffer();
-  }else if(m.type==='error')fail('赛道资源加载失败。请检查网络后重试。 '+m.message);
+  }else if(m.type==='error'){console.warn(m.message);fail('赛道加载中断，请检查网络后重试。')}
   progress();
  }catch(e){console.error(e);fail('无法解包赛道。请刷新页面后重试。',true)}
 };
 worker.onerror=e=>fail('当前浏览器无法加载赛道，请使用新版浏览器。',true);
-el('retry').onclick=()=>{
- if(fatal){location.reload();return}
- loadError='';progress();worker.postMessage({short:prefs.route});
+function requestPacks(menu){
+ if(fatal||loaded.size>=10)return;
+ if(loadError){
+   loadError='';
+   for(const key in transferred)if(!loaded.has(key))delete transferred[key];
+   progress();
+ }
+ worker.postMessage({short:prefs.route,menu});
+}
+el('retryLoad').onclick=()=>{
+ if(fatal)location.reload();
+ else requestPacks(!ready);
 };
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('图形设备已暂停。请重新加载游戏。',true)});
 function configure(){
@@ -578,5 +625,5 @@ function frame(t){
 }
 try{
  painter=new Painter(canvas);configure();touchMode();setSound();progress();
- worker.postMessage({short:prefs.route,menu:true});requestAnimationFrame(frame);
+ requestPacks(true);requestAnimationFrame(frame);
 }catch(e){console.error(e);fail(e.message,true)}

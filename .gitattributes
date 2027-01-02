@@ -2,3 +2,4 @@
 *.track -text
 *.mp3 -text
 *.jpg -text
+*.webp -text
