@@ -5,6 +5,7 @@ import {point,sub,dot} from './math.js';
 export const el=id=>document.getElementById(id);
 export const svg=n=>'<svg aria-hidden="true"><use href="#'+n+'"/></svg>';
 export const display=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+const driftButton=document.querySelector('[data-hold=drift]');
 const num=el('speed').firstElementChild,energy=[...el('tank').querySelectorAll('i')],power=document.querySelector('[data-act=nitro]');
 const ramp=el('progress').firstElementChild,slots=[...el('pulses').querySelectorAll('span')],marker=el('pulses').lastElementChild;
 const rhythm=el('qte'),buttons=[...document.querySelectorAll('[data-beat]')];
@@ -112,7 +113,15 @@ export function updateHUD(k,t,prefs,ghost,champ){
  display(el('reserve'),k.bonus?'+'+k.bonus:'');
  power.classList.toggle('ready',(k.energy>=.332||k.bonus>0)&&!k.air&&k.nitrous<=.12&&!k.burst&&k.bump<=.18);
  let state=k.burst>0?'极速爆发':k.air?'飞跃':k.slide>.45&&k.slideHold>.59?'松开小喷':k.slide>.33?'漂移':k.nitrous>0?'氮气':k.burn>.48?'加速':'';
- el('drift').hidden=!state;
- display(el('drift'),state);
+ // A short cue uses the existing status position and never covers the road or QTE.
+ const hint=!k.air&&k.slide<.26&&k.v>22&&(k.track.driftTurns||[]).find(turn=>{
+    const ahead=turn.entry-k.s;
+    return ahead>0&&ahead<clamp(k.v*1.48,38,68);
+ });
+ const label=el('drift');
+ if(hint)state=hint.sign<0?'← 左漂':'右漂 →';
+ label.classList.toggle('turnHint',!!hint);
+ driftButton.classList.toggle('turnHint',!!hint);
+ label.hidden=!state;display(label,state);
  map.hidden=!prefs.map;if(prefs.map)updateMap(k,t,ghost);
 }

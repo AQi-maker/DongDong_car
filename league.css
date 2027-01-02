@@ -298,3 +298,37 @@ body.touch #telemetry{top:28%;bottom:auto;font-size:10px}
  [data-dialog=garage] #modal{padding-block:10px}
  [data-dialog=garage] .garageNote{font-size:11.5px;margin:4px 0;line-height:1.35}
 }
+
+/* Both boost modes remain visible while switching cars. Keep their columns aligned. */
+.carStats{padding-bottom:8px}
+.carStats .boostStat{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 1.02fr .88fr;align-items:center;margin:0 10px;padding:4px 6px 0;line-height:1.22;letter-spacing:0}
+.carStats .boostStat:first-of-type{margin-top:9px;padding-top:7px;border-top:1px solid #cadaee}
+.boostStat b{display:flex;align-items:center;gap:5px;font-size:clamp(11px,3.45cqi,14px);color:#036590;white-space:nowrap}
+.boostStat b:before{content:"";display:block;width:.54em;height:.84em;background:#03aace;border-radius:2px;transform:skewX(-17deg)}
+.boostStat.super b{color:#6a3bbb}
+.boostStat.super b:before{background:#9563f3}
+.boostStat strong{font-size:clamp(14px,4.2cqi,18px);white-space:nowrap;text-align:right}
+.boostStat em{font-size:clamp(10px,2.85cqi,12px);font-style:normal;color:#405c7e;letter-spacing:0}
+#drift.turnHint{color:#ffed7f;font-style:normal;letter-spacing:0}
+[data-hold=drift].turnHint:not(.down){background:#693f18e8;color:#fff4b9;box-shadow:inset 0 0 0 2px #ffe495,0 0 12px #ffae2ba8}
+@media(max-height:740px) and (orientation:portrait),(max-height:450px) and (orientation:landscape){
+ .carStats .boostStat{margin:0 6px;padding:2px 4px 0}
+ .carStats .boostStat:first-of-type{margin-top:4px;padding-top:3px}
+ .carStats .boostStat strong{font-size:14px}
+ .carStats .boostStat b{font-size:11px}
+ .carStats .boostStat em{font-size:10px}
+ [data-dialog=garage] #modal .cars{margin:6px 0}
+ [data-dialog=garage] #modal h2{margin-bottom:6px}
+}
+@media(max-height:365px) and (orientation:landscape),(max-height:620px) and (orientation:portrait){
+ [data-dialog=garage] #modal{padding-block:7px}
+ [data-dialog=garage] #modal .wallet b{font-size:13px;padding:4px 7px}
+ [data-dialog=garage] #modal .cars{margin:5px 0}
+ [data-dialog=garage] #modal .choice{padding-block:5px}
+ [data-dialog=garage] #modal h2{margin-bottom:2px}
+ [data-dialog=garage] #modal .garageNote{margin:3px 0}
+ [data-dialog=garage] #modal .carStats{padding-block:4px}
+}
+@media(max-height:365px) and (orientation:landscape){
+ [data-dialog=garage] #modal{max-height:calc(100dvh - 14px - var(--top) + 8px)}
+}

@@ -194,7 +194,7 @@ export class Kart{
   if(this.done)return;
   const track=this.track;
   this.clock+=dt;
-  const was=this.s,prevSpeed=this.v;
+  const was=this.s,prevSpeed=this.v,oldRun=this.legacyPhysics;
   for(let key of ['boost','bump','railLock','lock','coneLock','nitrous','burst','shield','magnet'])this[key]=Math.max(0,this[key]-dt);
   this.shake*=Math.exp(-7.2*dt);this.shock*=Math.exp(-10*dt);
   let steer=clamp(+cmd.steer||0,-1,1),brake=!!cmd.brake;
@@ -233,13 +233,28 @@ export class Kart{
     }
     this.slideHold=0;this.driftTime=0;
    }
-   let limit=p.limit;
-   let cap=engineBase.speed;
    const assisted=this.prefs.assist!==false;
-   if(powered)cap=this.burst>0?engineBase.burst:engineBase.nitro;
-   cap+=this.top;
-   const safety=limit*((assisted?1.015:1.106)+this.slide*.154+(this.burst>0?.186:powered?.104:0)+this.grip*.012);
-   let goal=Math.min(cap,safety);
+   const cap=oldRun?((this.burst>0?engineBase.burst:powered?engineBase.nitro:engineBase.speed)+this.top)
+     :this.burst>0?this.burstKph/3.6:powered?this.nitroKph/3.6:engineBase.speed+this.top;
+   // Once the driver initiates a slide the established drift line and cornering
+   // profile take over. In grip mode, lift off earlier with the brake or run wide.
+   const driftGrip=oldRun?1:smooth(.03,.54,this.slide);
+   const limit=p.limit;
+   const prior=limit*((assisted?1.015:1.106)+this.slide*.154+(this.burst>0?.186:powered?.104:0)+this.grip*.012);
+   // A narrow merge has less margin for corrections than the wide racing surface.
+   const preview=oldRun?p:track.at(this.s+v*.52);
+   const merge=!oldRun&&assisted?1-smooth(4.9,7.15,Math.min(p.w,preview.w)):0;
+   const ordinary=limit*((assisted?1.30:1.38)+(this.burst>0?.065:powered?.05:0)+this.grip*.008);
+   const safety=oldRun?prior:mix(ordinary,prior,Math.max(driftGrip,merge));
+   // As the bend opens, let the stronger engines put more of their power down.
+   // Keep the tight-apex target and the steering geometry identical on every lap.
+   const exit=smooth(21.5,34,limit)*(1-merge);
+   const bias=clamp((this.top-4.6)*.016,-.12,.13);
+   const delivery=oldRun?1:1+bias*exit*(bias>0?smooth(-1.8,3,preview.limit-limit):1);
+   let goal=Math.min(cap,safety*delivery);
+   // The curvature preview saturates at 51 m/s on open straights. Release that
+   // artificial ceiling so the fastest car can use its full burst.
+   if(!oldRun&&powered&&limit>39&&cap>goal)goal=mix(goal,cap,smooth(39,50,limit)*(1-merge));
    for(let j of track.jumps){
     let q=j[0]-this.s;
     if(q>=0&&q<j[3]+21.4&&!brake){
@@ -247,7 +262,7 @@ export class Kart{
      goal=clamp(goal,landing-.35,landing+(assisted?1.1:3.8));
     }
    }
-   const force=motorForce(v,goal,this.launch,powered,this.burst>0,brake);
+   const force=motorForce(v,goal,this.launch,powered,this.burst>0,brake,oldRun?null:this);
    let grade=p.grade;
    if(ramp){
     grade+=(launchHeight(ramp,Math.min(ramp[0],this.s+.064))-launchHeight(ramp,this.s-.064))/.128;
@@ -255,12 +270,19 @@ export class Kart{
    let drive=force-G*Math.sin(Math.atan(grade))-this.slide*(1.38+v*.027);
    if(this.bump>.13&&drive>0)drive*=.23;
    let normalGrip=(this.burst>0?36:powered?31.1:engineBase.grip)+this.slide*9.2+this.grip;
-   let maxLat=normalGrip*Math.sqrt(Math.max(.43,1-(drive/(normalGrip*1.76))**2));
+   const demand=Math.abs(curve)*v*v;
+   // Milder bends still allow a clean grip line. Tightening radius and high speed
+   // progressively consume the tyres' grip and reduce steering assistance.
+   const severity=.42+.58*smooth(.012,.033,Math.abs(curve));
+   const load=smooth(10,27,demand)*severity*(1-driftGrip)*(1-merge*.94);
+   const cornerBudget=normalGrip-(5.8+(this.burst>0?10:powered?5.5:0))*load;
+   let maxLat=cornerBudget*Math.sqrt(Math.max(.43,1-(drive/(normalGrip*1.76))**2));
    let w=Math.max(.45,p.w-clearance(this.angle+this.slip));
    let inward=0;
    if(!steer){
      inward=-this.u*(assisted?.33:.039);
      if(Math.abs(this.u)>w-.38)inward-=this.u*.431;
+     inward*=1-load*.86;
    }
    // Tyre forces in the osculating road plane. Steering controls lateral velocity,
    // with slip angle and longitudinal load sharing a finite grip budget.
@@ -280,7 +302,10 @@ export class Kart{
    const kEff=curve/Math.max(.585,1-curve*this.u);
    const vy=v*Math.sin(this.angle);
    const response=(reversing||!steer?9.85:7.38)-this.slide*1.98;
-   const latTarget=kEff*v*v*Math.cos(this.angle)+(desired-vy)*response;
+   // Partial feed-forward only: the tyres must produce the required lateral force.
+   // At speed, a neutral wheel follows the tangent instead of completing the turn for the driver.
+   const followCurve=1-load*(assisted?.86:1)*(1-.44*Math.max(0,this.steer*Math.sign(curve)));
+   const latTarget=kEff*v*v*Math.cos(this.angle)*followCurve+(desired-vy)*response;
    let lateral=clamp(latTarget,-maxLat,maxLat);
    this.corner=follow(this.corner,lateral/normalGrip,12,dt);
    let yaw=v>1?lateral/v:0;
@@ -291,7 +316,9 @@ export class Kart{
    let slip=(.0225*this.corner+this.slide*this.direction*(.236+.196*Math.abs(turn)+.168*smooth(.012,.045,Math.abs(arc))))*smooth(3,15,v);
    this.slip=follow(this.slip,slip,8.25,dt);
    this.wheelSteer=follow(this.wheelSteer,clamp(Math.atan2(2.11*lateral,Math.max(70,v*v))+.09*this.steer-this.slip*1.07,-.349,.349),13,dt);
-   this.v=v=clamp(v+drive*dt,0,(this.burst>0?59.8:Math.max(49.8,v-this.top-19*dt))+this.top);
+   const hardMax=oldRun?(this.burst>0?59.8:Math.max(49.8,v-this.top-19*dt))+this.top:
+     Math.max((this.burst>0?this.burstKph:this.nitroKph)/3.6+1,v-19*dt);
+   this.v=v=clamp(v+drive*dt,0,hardMax);
    this.acc=follow(this.acc,drive,14,dt);
    let dS=v*Math.cos(this.angle)/(p.met*Math.max(.56,1-curve*this.u));
    this.u+=Math.sin(this.angle)*v*dt;
@@ -357,7 +384,12 @@ export class Kart{
     let strength=Math.abs(Math.sin(this.angle)*this.v);
     if(strength>1.01&&this.railLock<=0){
      this.impact(Math.min(1,strength/8),-sign,'rail');
-     this.v*=clamp(.898-.014*strength,.56,.88);
+     // A glancing touch sheds less speed than arriving at the barrier with a high normal velocity.
+     if(oldRun)this.v*=clamp(.898-.014*strength,.56,.88);
+     else{
+       this.v*=clamp(.89-.025*strength,.48,.87);
+       this.bump=Math.max(this.bump,.13+Math.min(.32,.024*strength));
+     }
      this.railLock=.537;this.boost*=.49;this.nitrous*=.49;this.burst*=.5;
     }
     this.angle=-sign*Math.min(.22,Math.abs(this.angle)*.391+.019);

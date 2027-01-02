@@ -29,6 +29,8 @@ export function paddock({league,prefs,modal,closeSheet,challenge,preview,save,di
      return '<button class="choice" aria-pressed="'+(index===i)+'" data-model="'+i+'" style="--chip:'+n.paint+'" '+(busy?'disabled':'')+'><i></i>'+n.name+'<small>'+state+'</small></button>';
    };
    const metric=(name,value,unit='')=>'<div><small>'+name+'</small><strong>'+value+(unit?'<em>'+unit+'</em>':'')+'</strong></div>';
+   const powerRow=(name,speed,push,kind)=>'<section class="boostStat '+kind+'" aria-label="'+name+'极速与加速度">'+
+     '<b>'+name+'</b><strong>'+speed+'<em>km/h</em></strong><strong>'+push+'<em>m/s²</em></strong></section>';
    const gaps=[need.laps&&need.laps+' 圈',need.coins&&need.coins+' 枚金币'].filter(Boolean).join('、');
    const label=['转向平稳，适合熟悉赛道','转向最快，轻点就能变线','直道提速快，入弯宜提早','抓地强，连续弯更稳','极速最高，出弯提速快'][index];
    const hint=unlocked?label:gaps?'还差 '+gaps+' 可解锁':v.type+'型 · '+label;
@@ -38,7 +40,8 @@ export function paddock({league,prefs,modal,closeSheet,challenge,preview,save,di
    preview(index);
    sheet.innerHTML='<div class="wallet"><b aria-label="已拥有赛车">'+ownedCount(p)+'/'+cars.length+'</b> '+svg('money')+' <strong>'+p.coins+'</strong><em>'+p.completed+' 圈</em><span>'+safe(league.status)+'</span></div>'+
      '<div class="cars">'+cars.map(opt).join('')+'</div>'+
-     '<div class="carStats" style="--car-accent:'+v.paint+'">'+metric('常速上限',spec.speed,'km/h')+metric('零百加速',spec.zero100.toFixed(2),'s')+metric('转向',spec.steering)+metric('抓地',spec.grip)+'</div>'+
+     '<div class="carStats" style="--car-accent:'+v.paint+'">'+metric('常速上限',spec.speed,'km/h')+metric('零百加速',spec.zero100.toFixed(2),'s')+metric('转向',spec.steering)+metric('抓地',spec.grip)+
+     powerRow('氮气',spec.nitroKph,spec.nitroPush,'nitro')+powerRow('超级加速',spec.burstKph,spec.burstPush,'super')+'</div>'+
      '<div class="garageNote" role="status">'+safe(note||(league.pending?'上一局待同步，联网后重试':hint))+'</div>'+
      '<div class="pair">'+action+'</div>'+
      (league.enabled&&(!league.online||league.pending)?'<button class="textBtn" data-network>重新连接全服</button>':'');

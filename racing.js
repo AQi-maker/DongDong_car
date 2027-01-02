@@ -1,14 +1,22 @@
 // Model data is shared by the showroom, the live kart and the server replay.
 // VERSION scopes saved games and records. RULES distinguishes the current input/garage protocol.
-export const VERSION='sky-6',RULES='fixed-1';
-// level only maps the five models to pre-existing save slots. It never multiplies vehicle stats.
+export const VERSION='sky-6',RULES='grip-2';
+export const engineBase=Object.freeze({speed:35.2,launch:14.9,grip:24.8,nitro:48.8,burst:58.8});
+// Each power mode has a separate speed ceiling (km/h) and thrust curve. The two boost
+// acceleration figures are measured on level ground at 100 km/h, in m/s² after drag.
+// level is only for legacy saves. It does not scale acceleration, grip or steering.
 export const cars=Object.freeze([
- {name:'红梅 07',paint:'#ff515a',type:'均衡',level:1,price:0,laps:0,top:0,launch:0,grip:0,steering:8.52,response:14.6},
- {name:'薄荷海豚',paint:'#17dfc6',type:'灵巧',level:2,price:30,laps:1,top:1.06,launch:1.6,grip:3.15,steering:9.58,response:18.3},
- {name:'星际彗星',paint:'#a586ff',type:'直道',level:4,price:270,laps:3,top:4.29,launch:3.43,grip:1.93,steering:8.03,response:13.5},
- {name:'曜影 GT',paint:'#193264',type:'弯道',level:5,price:300,laps:5,top:5.88,launch:4.72,grip:4.42,steering:8.85,response:16.2},
- {name:'炽翼 V12',paint:'#ff8823',type:'极速',level:6,price:450,laps:8,top:7.93,launch:6.28,grip:5.02,steering:9.022,response:14.6}
-].map(Object.freeze));
+ {name:'红梅 07',paint:'#ff515a',type:'均衡',level:1,price:0,laps:0,speedKph:116,launch:-2.5,grip:0,steering:8.52,response:14.6,
+  nitroKph:152,nitroPush:21,burstKph:184,burstPush:37},
+ {name:'薄荷海豚',paint:'#17dfc6',type:'灵巧',level:2,price:30,laps:1,speedKph:130,launch:.3,grip:3.15,steering:9.58,response:18.3,
+  nitroKph:172,nitroPush:26,burstKph:206,burstPush:45},
+ {name:'星际彗星',paint:'#a586ff',type:'直道',level:4,price:270,laps:3,speedKph:146,launch:3.7,grip:1.93,steering:8.03,response:13.5,
+  nitroKph:194,nitroPush:31,burstKph:232,burstPush:54},
+ {name:'曜影 GT',paint:'#193264',type:'弯道',level:5,price:300,laps:5,speedKph:161,launch:7.1,grip:4.42,steering:8.85,response:16.2,
+  nitroKph:218,nitroPush:37,burstKph:258,burstPush:64},
+ {name:'炽翼 V12',paint:'#ff8823',type:'极速',level:6,price:450,laps:8,speedKph:176,launch:10.9,grip:5.02,steering:9.022,response:14.6,
+  nitroKph:242,nitroPush:44,burstKph:286,burstPush:76}
+].map(c=>Object.freeze({...c,top:c.speedKph/3.6-engineBase.speed})));
 export const costs=cars.map(c=>c.price),requiredLaps=cars.map(c=>c.laps);
 export const validMask=bits=>Number.isInteger(bits)&&bits>0&&bits<(1<<cars.length)&&(bits&1)===1;
 export const owns=(p,id)=>Number.isInteger(id)&&id>=0&&id<cars.length&&!!(p.owned&(1<<id));
@@ -25,22 +33,27 @@ export function remaining(p,id){
  const coins=Math.max(0,price-p.coins),laps=Math.max(0,c.laps-(p.completed||0));
  return {price,coins,laps,ready:!owns(p,id)&&price>0&&coins===0&&laps===0};
 }
-export const engineBase=Object.freeze({speed:35.2,launch:14.9,grip:24.8,nitro:48.8,burst:58.8});
-// Straight-line acceleration, shared with Kart.step. Power is in m/s² before aerodynamic drag.
-export function motorForce(v,goal,launch,nitro,burst,brake){
+// Powered acceleration tapers near the limiter. A short burst can reach its own ceiling
+// without raising the speed of normal driving or extending the duration of either effect.
+export function motorForce(v,goal,launch,nitro,burst,brake,spec=null){
  const drag=.59+v*v*.0038;
  if(brake)return -21.3-drag;
+ if(spec&&(nitro||burst)&&v<=goal){
+   const push=burst?spec.burstPush:spec.nitroPush;
+   return Math.min(push+.0038*((100/3.6)**2-v*v),(goal-v)*11.5);
+ }
  const max=(burst?51:nitro?28.5:engineBase.launch)+launch;
  if(v<goal)return Math.min(max,(goal-v)*3.9+drag)-drag;
  if(v>goal)return Math.min(max,Math.max(-17.5,(goal-v)*3.2+drag))-drag;
- return -drag;
+ return spec?0:-drag;
 }
 export function showroomStats(id){
  const c=cars[id],cap=engineBase.speed+c.top;
  let v=0,n=0;
- while(v<100/3.6&&n<1200){v+=motorForce(v,cap,c.launch,false,false,false)/120;n++}
+ while(v<100/3.6&&n<1200){v+=motorForce(v,cap,c.launch,false,false,false,c)/120;n++}
  const agile=x=>x.steering*(1-Math.exp(-x.response*.10));
  return {speed:Math.round(3.6*cap),zero100:n/120,
+   nitroKph:c.nitroKph,nitroPush:c.nitroPush,burstKph:c.burstKph,burstPush:c.burstPush,
    steering:Math.round(100*agile(c)/Math.max(...cars.map(agile))),
    grip:Math.round(100*(engineBase.grip+c.grip)/Math.max(...cars.map(x=>engineBase.grip+x.grip)))};
 }
@@ -52,8 +65,8 @@ export const items={
 };
 export function tuning(level=1,car=0){
  const model=Number.isInteger(car)&&cars[car]?car:0;
- const {top,launch,grip,steering,response}=cars[model];
- return {level,car:model,top,launch,grip,steering,response};
+ const {top,launch,grip,steering,response,nitroKph,nitroPush,burstKph,burstPush}=cars[model];
+ return {level,car:model,top,launch,grip,steering,response,nitroKph,nitroPush,burstKph,burstPush};
 }
 export function circuitProps(track){
  let groups=[],last;
