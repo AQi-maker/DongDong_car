@@ -80,9 +80,6 @@ body.touch #raceInfo{pointer-events:none}
 .choice i{width:66%;height:10px;background:var(--chip);border-radius:12px;transform:skew(-15deg);box-shadow:inset 0 -2px 0 #0002}
 .choice small{font-size:12px;font-weight:650}
 .cars .choice[aria-pressed=true]{border-color:#267fdf;background:white;box-shadow:0 5px 12px #16378f17}
-.perf{display:flex;align-items:center;gap:14px;font-size:14px;margin:6px 0}
-.perf i{display:block;flex:1;background:#d8e9f8;border-radius:8px;height:9px}
-.perf b{display:block;background:linear-gradient(to right,#37acf1,#45d2ca);border-radius:inherit;height:100%}
 #modal .pair .gold{margin:6px auto;font-size:16px;gap:6px;min-height:44px}
 #modal .pair>*{flex:1;min-width:0;padding:0 6px}
 #modal .textBtn{display:flex;margin:10px auto 0;font-size:14px}
@@ -132,7 +129,7 @@ body.touch #raceInfo{pointer-events:none}
  [data-dialog=garage] #modal{width:min(46vw,380px);padding:14px}
  [data-dialog=garage] #modal h2{font-size:19px;margin:0 0 8px;position:static;background:none}
  .cars{margin:9px 0}.cars .choice{font-size:13px;padding:6px 0;gap:5px}
- .choice small{font-size:11px}.perf{font-size:12px;margin:2px 0}.garageNote{font-size:12px;margin:6px auto}
+ .choice small{font-size:11px}.garageNote{font-size:12px;margin:6px auto}
  #modal .wallet{font-size:14px}.wallet span{font-size:11px}
  #modal .pair .gold{font-size:14px}
 }
@@ -146,7 +143,7 @@ body.touch #raceInfo{pointer-events:none}
 }
 @media(max-height:365px) and (orientation:landscape){
  #menu h1{width:88%;margin-left:6%}
- .specs{display:none}
+
  #raceInfo{font-size:11px}body.touch{--pad:50px}
 }
 @media(max-height:700px) and (orientation:portrait){
@@ -157,10 +154,10 @@ body.touch #raceInfo{pointer-events:none}
  #modal .row{min-height:38px}
  [data-dialog=garage] #modal h2{font-size:21px;margin:0 0 4px}
  #modal .cars{margin:9px 0}
- .perf{font-size:12px;margin:3px auto}
+
  .cars .choice{padding:7px 2px}
 }
-@media(max-height:625px) and (orientation:portrait){.specs{display:none}}
+@media(max-height:625px) and (orientation:portrait){}
 @media(max-width:360px){.cars .choice{font-size:12px}#modal{padding:15px}.garageNote{font-size:12px}.wallet span{font-size:11px}}
 
 /* Thumbs rest slightly inside the safe edges. Steering is wider than either pedal. */
@@ -277,4 +274,27 @@ body.touch #telemetry{top:28%;bottom:auto;font-size:10px}
  .cars .choice small{letter-spacing:-.6px}
  .cars .choice[data-model="4"]{font-size:10.5px}
  .cars .choice{border-width:1px}
+}
+/* Fixed vehicle specifications. Use the same four measurements on tall and short screens. */
+.cars .choice small{display:flex;align-items:center;justify-content:center;gap:3px;min-height:1.15em}
+.cars .choice small svg{width:1.1em;height:1.1em}
+.carStats{display:grid;grid-template-columns:1.26fr 1.1fr .82fr .82fr;background:#ebf4ff;border-radius:14px;color:#173968;padding:12px 0;border-bottom:3px solid var(--car-accent);font-variant-numeric:tabular-nums}
+.carStats div{text-align:center;min-width:0;white-space:nowrap}
+.carStats div+div{border-left:1px solid #c6daf0}
+.carStats small{display:block;font-size:clamp(11px,3.4cqi,13px);font-weight:600;color:#446488;margin-bottom:4px}
+.carStats strong{font:bold italic clamp(16px,5.4cqi,23px) var(--num);line-height:1}
+.carStats em{font:700 clamp(9px,2.9cqi,12px) var(--num);margin-left:3px;letter-spacing:-.3px}
+[data-dialog=garage] .pair button{white-space:nowrap;min-height:42px;gap:8px;margin:4px 0}
+[data-dialog=garage] .pair button svg{width:1.17em;height:1.17em}
+[data-dialog=garage] .pair .secondary:disabled{opacity:1;color:#205e92;background:#e2f1ff;box-shadow:none}
+@media(max-height:620px) and (orientation:landscape),(max-height:700px) and (orientation:portrait){
+ .carStats{padding:7px 0;border-radius:10px}.carStats small{font-size:11px;margin-bottom:2px}
+ .carStats strong{font-size:16px}.carStats em{font-size:10px}
+ [data-dialog=garage] .garageNote{font-size:12px;margin:6px 0}
+ #modal .pair button:is(.gold,.secondary){min-height:38px;font-size:14px;margin:2px 0}
+}
+@media(max-height:365px) and (orientation:landscape),(max-height:635px) and (orientation:portrait){
+ .carStats{padding:5px 0}.carStats small{font-size:10.5px}.carStats strong{font-size:15px}
+ [data-dialog=garage] #modal{padding-block:10px}
+ [data-dialog=garage] .garageNote{font-size:11.5px;margin:4px 0;line-height:1.35}
 }

@@ -1,4 +1,4 @@
-import {cars,costs,tuning,remaining} from './racing.js';
+import {cars,owns,ownedCount,showroomStats,remaining} from './racing.js';
 import {fmt} from './motion.js';
 import {el,svg,display} from './hud.js';
 
@@ -13,49 +13,53 @@ export function paddock({league,prefs,modal,closeSheet,challenge,preview,save,di
  const active=()=>dialog()==='rank';
  function refresh(){
    const p=league.driver;
-   el('garage').classList.toggle('available',!league.busy&&remaining(p).ready);
-   display(el('levelMark'),'Lv.'+p.level);el('garage').title='车库 · '+p.coins+' 枚金币 · '+league.status;
+   el('garage').classList.toggle('available',!league.busy&&cars.some((c,i)=>remaining(p,i).ready));
+   display(el('levelMark'),ownedCount(p)+'/'+cars.length);el('garage').title='车库 · '+p.coins+' 枚金币 · '+league.status;
    if(dialog()==='garage'&&!loading)drawGarage();
  }
  function garage(){
    index=league.car;modal('garage','车库','');drawGarage();
  }
  function drawGarage(note=''){
-   const p=league.driver,price=costs[p.level],v=cars[index],unlock=v.level<=p.level;
-   const model=tuning(Math.max(p.level,v.level),index);
-   const opt=(n,i)=>'<button class="choice" aria-pressed="'+(index===i)+'" data-model="'+i+'" style="--chip:'+n.paint+'"><i></i>'+n.name+'<small>'+(i===league.car?'已装备':n.level<=p.level?n.type:'Lv.'+n.level+' 解锁')+'</small></button>';
-   const meter=(name,value)=>'<div class="perf"><span>'+name+'</span><i><b style="width:'+Math.min(100,Math.round(value))+'%"></b></i></div>';
-   const next=cars.find(c=>c.level===p.level+1),upgrade=remaining(p);
-   const need=unlock?upgrade:remaining(p,v.level);
-   const gaps=[need.laps&&need.laps+' 圈',need.coins&&need.coins+' 枚金币'].filter(Boolean).join('、');
-   const target=unlock?(next?'解锁'+next.name:'升到 Lv.'+(p.level+1)):'解锁'+v.name;
-   const hint=!price?'车队已满级 · 五款赛车均已解锁':gaps?target+'还差 '+gaps:!unlock?'条件已满足，逐级升级即可解锁':next?'升级即可解锁「'+next.name+'」':'升级提升所有赛车性能';
+   const p=league.driver,v=cars[index],unlocked=owns(p,index),equipped=index===league.car;
+   const need=remaining(p,index),spec=showroomStats(index);
    const busy=loading||league.busy||!!league.settling;
+   const opt=(n,i)=>{
+     const state=i===league.car?'已装备':owns(p,i)?'已拥有':svg('money')+n.price;
+     return '<button class="choice" aria-pressed="'+(index===i)+'" data-model="'+i+'" style="--chip:'+n.paint+'" '+(busy?'disabled':'')+'><i></i>'+n.name+'<small>'+state+'</small></button>';
+   };
+   const metric=(name,value,unit='')=>'<div><small>'+name+'</small><strong>'+value+(unit?'<em>'+unit+'</em>':'')+'</strong></div>';
+   const gaps=[need.laps&&need.laps+' 圈',need.coins&&need.coins+' 枚金币'].filter(Boolean).join('、');
+   const label=['转向平稳，适合熟悉赛道','转向最快，轻点就能变线','直道提速快，入弯宜提早','抓地强，连续弯更稳','极速最高，出弯提速快'][index];
+   const hint=unlocked?label:gaps?'还差 '+gaps+' 可解锁':v.type+'型 · '+label;
+   const locked=busy||!need.ready||!!league.pending;
+   const action=unlocked?'<button class="'+(equipped?'secondary':'gold')+'" data-choose '+(equipped||busy?'disabled':'')+'>'+svg('check')+(equipped?'已装备':'装备 '+v.name)+'</button>':
+     '<button class="gold" data-unlock '+(locked?'disabled':'')+'>'+svg('money')+v.price+' 解锁并装备</button>';
    preview(index);
-   sheet.innerHTML='<div class="wallet"><b>Lv.'+p.level+'</b> '+svg('money')+' <strong>'+p.coins+'</strong><em>'+p.completed+' 圈</em><span>'+safe(league.status)+'</span></div>'+
+   sheet.innerHTML='<div class="wallet"><b aria-label="已拥有赛车">'+ownedCount(p)+'/'+cars.length+'</b> '+svg('money')+' <strong>'+p.coins+'</strong><em>'+p.completed+' 圈</em><span>'+safe(league.status)+'</span></div>'+
      '<div class="cars">'+cars.map(opt).join('')+'</div>'+
-     '<div class="specs">'+meter('极速',56+model.top*5.54)+meter('起步',55+model.launch*7.16)+meter('抓地',60+model.grip*7.96)+'</div>'+
+     '<div class="carStats" style="--car-accent:'+v.paint+'">'+metric('常速上限',spec.speed,'km/h')+metric('零百加速',spec.zero100.toFixed(2),'s')+metric('转向',spec.steering)+metric('抓地',spec.grip)+'</div>'+
      '<div class="garageNote" role="status">'+safe(note||(league.pending?'上一局待同步，联网后重试':hint))+'</div>'+
-     '<div class="pair"><button class="secondary" data-choose '+(!unlock||busy?'disabled':'')+'>'+svg('check')+(index===league.car?'已装备':'装备赛车')+'</button>'+
-     '<button class="gold" data-upgrade '+(!upgrade.ready||busy?'disabled':'')+'>'+(price?svg('money')+price+' 升级':'已满级')+'</button></div>'+
+     '<div class="pair">'+action+'</div>'+
      (league.enabled&&(!league.online||league.pending)?'<button class="textBtn" data-network>重新连接全服</button>':'');
  }
- async function upgrade(){
-   if(loading)return;
-   const level=league.driver.level;loading=true;drawGarage('正在升级…');
-   let info='';
+ async function unlock(){
+   if(loading||league.busy||league.settling||league.pending)return;
+   const id=index;
+   if(!remaining(league.driver,id).ready)return;
+   loading=true;drawGarage('正在解锁 '+cars[id].name+'…');
+   let msg;
    try{
-     await league.upgrade();
-     const newCar=cars.findIndex(c=>c.level===level+1);
-     if(newCar>=0){prefs.car=index=newCar;save()}
-     info='已升到 Lv.'+(level+1)+(newCar>=0?' · 获得'+cars[newCar].name:' · 赛车性能提升');
-   }catch(e){info=e.message}
-   loading=false;if(dialog()==='garage')drawGarage(info);
+     await league.unlock(id);
+     if(!owns(league.driver,id))throw Error('请刷新车库');
+     prefs.car=id;save();msg='已解锁并装备 '+cars[id].name;
+   }catch(e){msg=e.message}
+   loading=false;if(dialog()==='garage')drawGarage(msg);
  }
  function entry(a,mode){
    const t=fmtMs(a.ms),s=speed(a.peak);
    return '<div class="rankingEntry'+(a.me?' you':'')+'"><b>'+a.rank+'</b><div>'+safe(a.badge)+(a.me?' <em>我</em>':'')+
-    '<small>'+safe(cars[a.car]?.name??'赛车')+' · Lv.'+a.level+'</small></div><strong>'+(mode==='time'?t:s+' km/h')+
+    '<small>'+safe(cars[a.car]?.name??'赛车') +'</small></div><strong>'+(mode==='time'?t:s+' km/h')+
     '<small>'+(mode==='time'?s+' km/h':t)+'</small></strong></div>';
  }
  function ranks(r=prefs.route,l=prefs.laps,k='time'){
@@ -111,7 +115,7 @@ export function paddock({league,prefs,modal,closeSheet,challenge,preview,save,di
    const d=b.dataset;
    if(d.model!==undefined){index=+d.model;drawGarage();sheet.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}
    if(d.choose!==undefined){prefs.car=index;save();closeSheet()}
-   if(d.upgrade!==undefined)upgrade();
+   if(d.unlock!==undefined)unlock();
    if(d.network!==undefined)league.connect();
    if(d.tab){if(d.tab!=='reload')kind=d.tab;list()}
    if(d.duel!==undefined)duel(b);

@@ -4,7 +4,7 @@ import {Director} from './director.js';
 import {Drive,encode,BOOST,RESET,TAP,USE} from './drive.js';
 import {items} from './racing.js';
 import {League} from './league.js';
-import {transferPanel,sendSave} from './handoff.js?v=8';
+import {transferPanel,sendSave} from './handoff.js?v=10';
 import {paddock} from './paddock.js';
 import {Soundtrack} from './sound.js';
 import {Replay,read,write,best,demo} from './records.js';
@@ -304,7 +304,7 @@ function howTo(){
    '<p><b>漂移和加速带可以蓄氮。</b>过弯时按住漂移，出现“松开小喷”后松手，还能获得一段加速。</p>'+
    '<p><b>节拍四连</b>　菱形到亮格时，'+(usingTouch?'点右下角 QTE 或车顶横条':'按 '+keyboard('J'))+'。连续命中四拍就能攒一瓶额外氮气。</p>'+
    '<p><b>道具</b>　'+(usingTouch?'点方向键上方的道具':'按 '+keyboard('E'))+' 使用。仅存一个，新道具会替换旧的。磁铁吸金，炸弹清除前方路障，无敌可穿过路障，爆发比氮气更快、更短。</p>'+
-   '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。各级需累计跑完 1、2、3、5、8 圈，分别花费 30、100、170、300、450 枚金币。Lv.5 解锁曜影 GT，Lv.6 解锁封闭式超跑炽翼 V12。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
+   '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。在车库里选中喜欢的赛车，达到圈数后可直接用金币解锁，无需先买其他车。各车性能固定。常速为无加速道具的平直路段极速，零百为静止至 100 km/h 的时间，转向与抓地以车库最佳值为 100。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
    '<p><b>游客存档</b>　车手凭证保存在当前浏览器。清除站点数据后将无法找回原车库。关闭全服排名后，练习金币独立保存。</p>'+
    btn('back','知道了','check',true));
 }

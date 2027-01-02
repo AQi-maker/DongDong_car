@@ -1,19 +1,48 @@
-// Shared, deterministic race rules. All pickups have a road coordinate, never a screen coordinate.
-export const VERSION='sky-6';
-export const cars=[
- {name:'红梅 07',paint:'#ff515a',type:'均衡',level:1,grip:0,launch:0,top:0},
- {name:'薄荷海豚',paint:'#17dfc6',type:'灵巧',level:2,grip:.9,launch:.24,top:-.22},
- {name:'星际彗星',paint:'#a586ff',type:'极速',level:4,grip:-.35,launch:.37,top:.48},
- {name:'曜影 GT',paint:'#193264',type:'竞速',level:5,grip:.4,launch:.64,top:.8},
- {name:'炽翼 V12',paint:'#ff8823',type:'超跑',level:6,grip:1.22,launch:1.18,top:1.58}
-];
-// Indexed by current level. Prices are consecutive, required full laps are cumulative.
-export const costs=[0,30,100,170,300,450];
-export const requiredLaps=[0,1,2,3,5,8];
-export function remaining(p,target=p.level+1){
- const price=costs.slice(p.level,target).reduce((a,b)=>a+b,0);
- const coins=Math.max(0,price-p.coins),laps=Math.max(0,requiredLaps[target-1]-(p.completed||0));
- return {price,coins,laps,ready:price>0&&laps===0&&coins===0};
+// Model data is shared by the showroom, the live kart and the server replay.
+// VERSION scopes saved games and records. RULES distinguishes the current input/garage protocol.
+export const VERSION='sky-6',RULES='fixed-1';
+// level only maps the five models to pre-existing save slots. It never multiplies vehicle stats.
+export const cars=Object.freeze([
+ {name:'红梅 07',paint:'#ff515a',type:'均衡',level:1,price:0,laps:0,top:0,launch:0,grip:0,steering:8.52,response:14.6},
+ {name:'薄荷海豚',paint:'#17dfc6',type:'灵巧',level:2,price:30,laps:1,top:1.06,launch:1.6,grip:3.15,steering:9.58,response:18.3},
+ {name:'星际彗星',paint:'#a586ff',type:'直道',level:4,price:270,laps:3,top:4.29,launch:3.43,grip:1.93,steering:8.03,response:13.5},
+ {name:'曜影 GT',paint:'#193264',type:'弯道',level:5,price:300,laps:5,top:5.88,launch:4.72,grip:4.42,steering:8.85,response:16.2},
+ {name:'炽翼 V12',paint:'#ff8823',type:'极速',level:6,price:450,laps:8,top:7.93,launch:6.28,grip:5.02,steering:9.022,response:14.6}
+].map(Object.freeze));
+export const costs=cars.map(c=>c.price),requiredLaps=cars.map(c=>c.laps);
+export const validMask=bits=>Number.isInteger(bits)&&bits>0&&bits<(1<<cars.length)&&(bits&1)===1;
+export const owns=(p,id)=>Number.isInteger(id)&&id>=0&&id<cars.length&&!!(p.owned&(1<<id));
+export const ownedCount=p=>cars.reduce((n,c,i)=>n+Number(owns(p,i)),0);
+// The old Lv.3 step paid 100 coins for a stat increase only. Later levels already
+// applied that payment towards the 270-coin Comet. Never pay it twice.
+export function garageState(p){
+ if(validMask(p.owned))return p;
+ const owned=cars.reduce((bits,c,i)=>bits|(c.level<=p.level?1<<i:0),1);
+ return {...p,owned,coins:p.coins+(p.level===3?100:0),level:p.level===3?2:p.level};
+}
+export function remaining(p,id){
+ const c=cars[id],price=c.price;
+ const coins=Math.max(0,price-p.coins),laps=Math.max(0,c.laps-(p.completed||0));
+ return {price,coins,laps,ready:!owns(p,id)&&price>0&&coins===0&&laps===0};
+}
+export const engineBase=Object.freeze({speed:35.2,launch:14.9,grip:24.8,nitro:48.8,burst:58.8});
+// Straight-line acceleration, shared with Kart.step. Power is in m/s² before aerodynamic drag.
+export function motorForce(v,goal,launch,nitro,burst,brake){
+ const drag=.59+v*v*.0038;
+ if(brake)return -21.3-drag;
+ const max=(burst?51:nitro?28.5:engineBase.launch)+launch;
+ if(v<goal)return Math.min(max,(goal-v)*3.9+drag)-drag;
+ if(v>goal)return Math.min(max,Math.max(-17.5,(goal-v)*3.2+drag))-drag;
+ return -drag;
+}
+export function showroomStats(id){
+ const c=cars[id],cap=engineBase.speed+c.top;
+ let v=0,n=0;
+ while(v<100/3.6&&n<1200){v+=motorForce(v,cap,c.launch,false,false,false)/120;n++}
+ const agile=x=>x.steering*(1-Math.exp(-x.response*.10));
+ return {speed:Math.round(3.6*cap),zero100:n/120,
+   steering:Math.round(100*agile(c)/Math.max(...cars.map(agile))),
+   grip:Math.round(100*(engineBase.grip+c.grip)/Math.max(...cars.map(x=>engineBase.grip+x.grip)))};
 }
 export const items={
  magnet:{name:'磁铁',color:'#ff6092',seconds:7},
@@ -22,10 +51,9 @@ export const items={
  burst:{name:'爆发',color:'#aa84ff',seconds:1.08}
 };
 export function tuning(level=1,car=0){
- const L=Number.isInteger(level)&&level>=1&&level<=costs.length?level:1;
- const model=Number.isInteger(car)&&cars[car]?.level<=L?car:0;
- const b=L-1,c=cars[model];
- return {level:L,car:model,grip:.76*b+c.grip,launch:1.02*b+c.launch,top:1.27*b+c.top};
+ const model=Number.isInteger(car)&&cars[car]?car:0;
+ const {top,launch,grip,steering,response}=cars[model];
+ return {level,car:model,top,launch,grip,steering,response};
 }
 export function circuitProps(track){
  let groups=[],last;

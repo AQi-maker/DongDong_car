@@ -1,4 +1,4 @@
-import {circuitProps,tuning,resetPowers,pickup,breakGroup,useItem} from './racing.js';
+import {circuitProps,tuning,engineBase,motorForce,resetPowers,pickup,breakGroup,useItem} from './racing.js';
 // All distances are metres. Lane is positive to the right of the current path tangent.
 // Integration is independent of presentation FPS; this module also runs in the headless simulator.
 export const H=1/120, G=9.81, TAU=Math.PI*2;
@@ -208,7 +208,7 @@ export class Kart{
   // Keep the quick response just past centre, then return to normal turn-in.
   this.counterTime=!steer?0:this.steer*steer<-.035?.072:Math.max(0,this.counterTime-dt);
   const reversing=this.counterTime>0;
-  this.steer=follow(this.steer,steer,reversing?22:steer===0?19:14.6,dt);
+  this.steer=follow(this.steer,steer,reversing?Math.max(22,this.response*(22/14.6)):steer===0?19:this.response,dt);
   let powered=this.powered;
   const ahead=cmd.drift&&!this.air?track.at(this.s+clamp(v*.32,3,12)).k:curve;
   const arc=.63*curve+.37*ahead;
@@ -234,9 +234,9 @@ export class Kart{
     this.slideHold=0;this.driftTime=0;
    }
    let limit=p.limit;
-   let cap=35.2;
+   let cap=engineBase.speed;
    const assisted=this.prefs.assist!==false;
-   if(powered)cap=this.burst>0?58.8:48.8;
+   if(powered)cap=this.burst>0?engineBase.burst:engineBase.nitro;
    cap+=this.top;
    const safety=limit*((assisted?1.015:1.106)+this.slide*.154+(this.burst>0?.186:powered?.104:0)+this.grip*.012);
    let goal=Math.min(cap,safety);
@@ -247,20 +247,14 @@ export class Kart{
      goal=clamp(goal,landing-.35,landing+(assisted?1.1:3.8));
     }
    }
-   let engine=0,drag=.59+v*v*.0038;
-   if(brake){engine=-21.3}
-   else{
-     let max=(this.burst>0?51:powered?28.5:14.9)+this.launch;
-     if(v<goal)engine=Math.min(max,(goal-v)*3.9+drag);
-     else if(v>goal)engine=clamp((goal-v)*3.2+drag,-17.5,max);
-   }
+   const force=motorForce(v,goal,this.launch,powered,this.burst>0,brake);
    let grade=p.grade;
    if(ramp){
     grade+=(launchHeight(ramp,Math.min(ramp[0],this.s+.064))-launchHeight(ramp,this.s-.064))/.128;
    }
-   let drive=engine-drag-G*Math.sin(Math.atan(grade))-this.slide*(1.38+v*.027);
+   let drive=force-G*Math.sin(Math.atan(grade))-this.slide*(1.38+v*.027);
    if(this.bump>.13&&drive>0)drive*=.23;
-   let normalGrip=(this.burst>0?36:powered?31.1:24.8)+this.slide*9.2+this.grip;
+   let normalGrip=(this.burst>0?36:powered?31.1:engineBase.grip)+this.slide*9.2+this.grip;
    let maxLat=normalGrip*Math.sqrt(Math.max(.43,1-(drive/(normalGrip*1.76))**2));
    let w=Math.max(.45,p.w-clearance(this.angle+this.slip));
    let inward=0;
@@ -270,7 +264,7 @@ export class Kart{
    }
    // Tyre forces in the osculating road plane. Steering controls lateral velocity,
    // with slip angle and longitudinal load sharing a finite grip budget.
-   let desired=this.steer*Math.min(8.52+this.grip*.10,v*.504)*(1-.074*this.slide)+inward;
+   let desired=this.steer*Math.min(this.steering,v*.504)*(1-.074*this.slide)+inward;
    // Holding drift into a corner follows its inside line. Opposite lock is always manual.
    if(assisted&&this.slide>0&&arc*this.steer>0){
      const blend=this.slide*smooth(.005,.024,Math.abs(arc));

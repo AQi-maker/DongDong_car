@@ -1,4 +1,4 @@
-import {VERSION,cars,costs,remaining} from './racing.js';
+import {VERSION,RULES,cars,owns,remaining,garageState,validMask} from './racing.js';
 import {read,write,demo,retireTrial} from './records.js';
 import {elapsedMS,peak100,decodeGhost} from './drive.js';
 
@@ -6,8 +6,8 @@ import {elapsedMS,peak100,decodeGhost} from './drive.js';
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const base=(local&&location.port==='8461'&&!location.search.includes('hosted-ranks')
   ?'http://127.0.0.1:8794':'https://cloudrally-ranks-aqi.artful-tang-1757.chatgpt.site')+'/api/race/';
-const empty={level:1,coins:0,completed:0,revision:0};
-const label={expired:'本局凭证已失效',desync:'本局回放未通过校验',finish:'未能核对终点',input:'本局记录不完整',level:'车库状态已改变',laps:'累计完赛圈数不足',funds:'金币不足，请刷新车库',clock:'本局计时未通过校验',update:'游戏已更新，请刷新',empty:'还没有冠军',wait:'稍后再试'};
+const empty={level:1,owned:1,coins:0,completed:0,revision:0};
+const label={expired:'本局凭证已失效',desync:'本局回放未通过校验',finish:'未能核对终点',input:'本局记录不完整',level:'车库状态已改变',car:'请重新选车',changed:'请刷新车库',laps:'累计完赛圈数不足',funds:'金币不足，请刷新车库',clock:'本局计时未通过校验',update:'游戏已更新，请刷新',empty:'还没有冠军',wait:'稍后再试'};
 function driverKey(){
  let key=read('driver.key','');
  if(!/^[0-9a-f]{64}$/.test(key)){
@@ -21,7 +21,7 @@ const key=driverKey();
 async function api(action,data={},timeout=7200){
  const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),timeout);
  try{
-   const r=await fetch(base+action,{method:'POST',body:JSON.stringify({...data,key,version:VERSION,demo}),
+   const r=await fetch(base+action,{method:'POST',body:JSON.stringify({...data,key,version:VERSION,rules:RULES,demo}),
     credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:ctl.signal});
    const v=await r.json();
    if(!r.ok||v.error){
@@ -34,8 +34,8 @@ async function api(action,data={},timeout=7200){
  }finally{clearTimeout(id)}
 }
 function profile(raw){
- const valid=raw&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=costs.length&&Number.isInteger(raw.coins)&&raw.coins>=0;
- return valid?{...raw,completed:Number.isSafeInteger(raw.completed)&&raw.completed>=0?raw.completed:0}:{...empty};
+ const valid=raw&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=6&&(raw.owned==null||validMask(raw.owned))&&Number.isInteger(raw.coins)&&raw.coins>=0;
+ return valid?garageState({...raw,completed:Number.isSafeInteger(raw.completed)&&raw.completed>=0?raw.completed:0}):{...empty};
 }
 export class League{
  constructor(prefs,onChange){
@@ -46,9 +46,10 @@ export class League{
  }
  get enabled(){return this.prefs.online!==false}
  get driver(){return this.enabled&&(this.online||this.busy&&this.remote.badge)?this.remote:this.local}
- get car(){const v=this.prefs.car;return Number.isInteger(v)&&cars[v]?.level<=this.driver.level?v:0}
+ get car(){const v=this.prefs.car;return owns(this.driver,v)?v:0}
  get status(){return !this.enabled?'本机练习':this.online?this.remote.badge:this.busy?'正在连接…':'离线练习'}
  apply(p){
+   p=profile(p);
    if(p.revision>=this.remote.revision||p.badge!==this.remote.badge){this.remote=p;write('league.driver',p)}
    this.online=true;this.last='';this.changed();
  }
@@ -63,7 +64,7 @@ export class League{
  }
  begin(k){
    const current={route:k.track.id,laps:k.laps,car:k.car,level:k.level};
-   const rank=this.enabled&&(this.online||(k.level===this.remote.level&&k.car===this.car));
+   const rank=this.enabled&&(this.online||(k.level===this.remote.level&&owns(this.remote,k.car)));
    const run={current,rank,status:''};
    if(rank)run.ticket=(async()=>{
      try{
@@ -82,7 +83,7 @@ export class League{
      const ticket=await run.ticket;
      if(!ticket||d.overflow){
        const old=this.local;
-       this.local={level:old.level,coins:old.coins+k.coins,completed:old.completed+k.laps,revision:old.revision+1};
+       this.local={...old,coins:old.coins+k.coins,completed:old.completed+k.laps,revision:old.revision+1};
        write('practice.garage',this.local);
        run.status=(d.overflow?'记录过长':'本机练习')+' · 金币存入练习车库';this.changed();return;
      }
@@ -114,17 +115,24 @@ export class League{
    })();
    try{return await this.sending}finally{this.sending=null}
  }
- async upgrade(){
+ async unlock(id){
    if(this.settling)await this.settling;
-   const p=this.driver,price=costs[p.level];
-   if(remaining(p).laps>0)throw Error(label.laps);
-   if(!price||p.coins<price||this.busy)throw Error('金币不足');
-   if(this.online&&this.enabled){
-     const next=await api('upgrade',{level:p.level});this.apply(next);
-   }else{
-     this.local={...p,level:p.level+1,coins:p.coins-price,revision:p.revision+1};
-     write('practice.garage',this.local);
-   }
+   const p=this.driver,c=cars[id];
+   if(!c||id===0||this.busy||this.buying||this.pending)throw Error('请稍后再试');
+   if(owns(p,id))return;
+   const need=remaining(p,id);
+   if(need.laps)throw Error(label.laps);
+   if(!need.ready)throw Error(label.funds);
+   this.buying=true;
+   try{
+     if(this.online&&this.enabled){
+       const next=await api('unlock',{car:id});
+       this.apply(next);
+     }else{
+       this.local={...p,level:Math.max(p.level,c.level),owned:p.owned|(1<<id),coins:p.coins-c.price,revision:p.revision+1};
+       if(!write('practice.garage',this.local)){this.local=p;throw Error('请允许浏览器保存车库')}
+     }
+   }finally{this.buying=false}
    this.changed();
  }
  async board(route,laps,kind){

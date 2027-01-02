@@ -46,9 +46,11 @@ export function validPacket(data,route,laps){
  }
  return ticks===data.steps;
 }
-export function verifyRun(track,laps,level,car,data){
+export function verifyRun(track,laps,level,car,data,previousSpec=null){
  if(!validPacket(data,track.id,laps))return null;
  const k=new Kart(track,{laps,level,car}),d=new Drive(k),path=[];
+ // Only the server may supply a legacy spec for an already issued ticket.
+ if(previousSpec)Object.assign(k,previousSpec);
  d.offset=data.offset;
  let next=0;
  for(let block of data.tape){

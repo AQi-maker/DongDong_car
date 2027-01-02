@@ -5,7 +5,7 @@ const local=location.origin==='http://127.0.0.1:8461';
 // Only offer transfers for the verified free term. Reconfirm domain control before extending.
 const target=local?'http://localhost:8461':source&&Date.now()<Date.parse('2027-07-03T00:00:00+08:00')?trialOrigin:'';
 import {storageName} from './records.js';
-const message='cloud-rally/carry/2/';
+const message='cloud-rally/carry/3/';
 const fields=['driver.key','league.driver','practice.garage','options','pb.0.1','pb.0.3','pb.1.1','pb.1.3'];
 let stop;
 
