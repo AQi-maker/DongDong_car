@@ -60,7 +60,7 @@ export class Director{
  view(k,aspect,phase,time,dt,opening,comfort=false){
    const track=k.track,s=k.s,q=track.at(s,k.u),f=dir(q),r=right(q);
    const speed=smooth(3,48,k.v),hero=[q.x,q.y,k.z+.987];
-   let close=aspect<.88,zoom=1-smooth(.75,1.47,aspect);
+   const portraitFollow=1-smooth(.456,.82,aspect),zoom=1-smooth(.75,1.47,aspect);
    let garage=phase==='garage',menu=garage||phase==='menu'||phase==='result'||phase==='flyby';
    let distance=6.93+speed*3.174+k.burn*.556+zoom*1.65;
    let height=3.546+speed*1.207+zoom*.67;
@@ -83,6 +83,13 @@ export class Director{
    rear[2]=Math.max(ground+1.38,hero[2]+height-.986-this.pitch-high*.28+shake);
    const anticipated=add(hero,unit(lerp(f,dir(bend),.65)),4.019+speed*1.6);
    let target=add(anticipated,r,-k.u*.218+.423*Math.sin(k.angle)+shake*.37);
+   // Reserve horizontal space for the rear wing at full yaw on tall phones.
+   // Keep the original chase distance and pitch. The look-ahead still points into the turn.
+   if(portraitFollow>0&&!menu){
+     const lead=(4.019+speed*1.6)/distance;
+     for(let j=0;j<2;j++)target[j]=mix(target[j],hero[j]+(hero[j]-rear[j])*lead,.78*portraitFollow);
+     lens=Math.max(lens,.343/aspect);
+   }
    target[2]=hero[2]+(bend.z-q.z)*.43+.104-high*.252;
    this.roll=follow(this.roll,comfort?0:-k.corner*.026+k.shock*.036,6.627,dt);
    let eye=rear,aim=target,dx=0,dy=-.118+zoom*.032,roll=this.roll+shake*.044;
