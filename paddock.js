@@ -29,12 +29,12 @@ export function paddock({league,prefs,modal,closeSheet,challenge,preview,save,di
    const need=unlock?upgrade:remaining(p,v.level);
    const gaps=[need.laps&&need.laps+' 圈',need.coins&&need.coins+' 枚金币'].filter(Boolean).join('、');
    const target=unlock?(next?'解锁'+next.name:'升到 Lv.'+(p.level+1)):'解锁'+v.name;
-   const hint=p.level===5?'车队已满级 · 四款赛车均已解锁':gaps?target+'还差 '+gaps:!unlock?'条件已满足，逐级升级即可解锁':next?'升级即可解锁「'+next.name+'」':'升级提升所有赛车性能';
+   const hint=!price?'车队已满级 · 五款赛车均已解锁':gaps?target+'还差 '+gaps:!unlock?'条件已满足，逐级升级即可解锁':next?'升级即可解锁「'+next.name+'」':'升级提升所有赛车性能';
    const busy=loading||league.busy||!!league.settling;
    preview(index);
    sheet.innerHTML='<div class="wallet"><b>Lv.'+p.level+'</b> '+svg('money')+' <strong>'+p.coins+'</strong><em>'+p.completed+' 圈</em><span>'+safe(league.status)+'</span></div>'+
      '<div class="cars">'+cars.map(opt).join('')+'</div>'+
-     '<div class="specs">'+meter('极速',56+model.top*7.3)+meter('起步',55+model.launch*9)+meter('抓地',60+model.grip*8.8)+'</div>'+
+     '<div class="specs">'+meter('极速',56+model.top*5.54)+meter('起步',55+model.launch*7.16)+meter('抓地',60+model.grip*7.96)+'</div>'+
      '<div class="garageNote" role="status">'+safe(note||(league.pending?'上一局待同步，联网后重试':hint))+'</div>'+
      '<div class="pair"><button class="secondary" data-choose '+(!unlock||busy?'disabled':'')+'>'+svg('check')+(index===league.car?'已装备':'装备赛车')+'</button>'+
      '<button class="gold" data-upgrade '+(!upgrade.ready||busy?'disabled':'')+'>'+(price?svg('money')+price+' 升级':'已满级')+'</button></div>'+

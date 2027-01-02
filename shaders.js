@@ -131,6 +131,12 @@ void main(){
    color+=base*(.117*key+.083)*high*(1.-.757*light*s)*(mat==64?.061:1.);
    color+=vec3(.081,.054,.037)*key*key*high*gl;
    color+=vec3(.072,.049,.025)*high*smoothstep(.47,.92,rim);
+   if(trim==4){
+     // Laminated canopy. Tint strengthens at glancing angles and catches a horizon reflection.
+     float band=smoothstep(.14,.29,reflected.z)-smoothstep(.31,.49,reflected.z);
+     color=mix(vec3(.026,.104,.205),vec3(.31,.63,.84),.22*up+.77*rim+.35*band)+spec*.37;
+     alpha=.263+.40*rim+.105*band;
+   }
    if(ghost>0.){
      color=mix(color,vec3(.298,.927,1.),.623)+rim*.36;alpha=ghost*(.633+.366*rim);
    }

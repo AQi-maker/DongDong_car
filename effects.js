@@ -206,7 +206,7 @@ export class Effects extends Sheets{
      else this.dot(p.p,p.r,p.c,(1-f)*1.42,7);
    }
    for(let s of [-1,1]){
-     const v=point(rig,[s*.477,1.596,.377]),power=k.burn;
+     const v=point(rig,k.car===4?[s*.39,2.227,.529]:[s*.477,1.596,.377]),power=k.burn;
      const rear=unit(sub(point(rig,[0,1,0]),point(rig,[0,0,0])));
      let hot=power*(.877+.094*Math.sin(now*137+s)+.073*Math.cos(now*57+s));
      if(power>.04){
@@ -225,8 +225,8 @@ export class Effects extends Sheets{
    this.flush();
    if(k.burn>.04){
     for(let side of [-1,1]){
-     this.dot(point(rig,[side*.477,1.826,.379]),.803,coral,k.burn*.32,5);
-     this.dot(point(rig,[side*.477,2.264,.379]),.63,gold,k.burn*.25,4);
+     this.dot(point(rig,k.car===4?[side*.39,2.43,.529]:[side*.477,1.826,.379]),.803,coral,k.burn*.32,5);
+     this.dot(point(rig,k.car===4?[side*.39,2.88,.529]:[side*.477,2.264,.379]),.63,gold,k.burn*.25,4);
     }
     if(!reduced){
      for(let i=0;i<32;i++){

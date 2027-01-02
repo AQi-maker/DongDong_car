@@ -4,8 +4,8 @@ const source=location.origin==='https://aqi-maker.github.io';
 const local=location.origin==='http://127.0.0.1:8461';
 // Only offer transfers for the verified free term. Reconfirm domain control before extending.
 const target=local?'http://localhost:8461':source&&Date.now()<Date.parse('2027-07-03T00:00:00+08:00')?trialOrigin:'';
-const prefix='cloudkart.v1.';
-const message='cloud-rally/carry/1/';
+import {storageName} from './records.js';
+const message='cloud-rally/carry/2/';
 const fields=['driver.key','league.driver','practice.garage','options','pb.0.1','pb.0.3','pb.1.1','pb.1.3'];
 let stop;
 
@@ -27,8 +27,8 @@ export function sendSave(league){
  }
  let snapshot;
  try{
-    if(JSON.parse(localStorage.getItem(prefix+'league.pending')))throw Error();
-    snapshot=Object.fromEntries(fields.map(k=>[k,JSON.parse(localStorage.getItem(prefix+k))]));
+    if(JSON.parse(localStorage.getItem(storageName('league.pending'))))throw Error();
+    snapshot=Object.fromEntries(fields.map(k=>[k,JSON.parse(localStorage.getItem(storageName(k)))]));
     if(!/^[a-f0-9]{64}$/.test(snapshot['driver.key']))throw Error();
  }catch{say('无法读取完整存档，请先允许浏览器保存站点数据。');return}
  stop?.();
@@ -68,5 +68,5 @@ export function sendSave(league){
 }
 // An already-open new-site menu must not write a stale guest over an imported driver.
 window.addEventListener('storage',e=>{
- if(e.key===prefix+'driver.key'&&e.newValue&&e.oldValue&&e.newValue!==e.oldValue)location.reload();
+ if(e.key===storageName('driver.key')&&e.newValue&&e.oldValue&&e.newValue!==e.oldValue)location.reload();
 });

@@ -32,7 +32,8 @@ function animate(g,o,k,clock){
        o.track=k.track;
        let [s,u]=k.track.nearest(m[3],m[7]);
        o.s=s;o.sign=Math.sign(u)||1;o.axis=dir(k.track.at(s));
-       if(g.motion==='pend')o.s=k.track.swing.reduce((a,b)=>Math.abs(a-s)<Math.abs(b-s)?a:b);
+       // The shortened pendants sway above the road and no longer obstruct the lane.
+       if(g.motion==='pend'&&k.track.swing.length)o.s=k.track.swing.reduce((a,b)=>Math.abs(a-s)<Math.abs(b-s)?a:b);
      }
      let angle=g.motion==='gate'?gateRaise(o.s,k.s):pendulum(o.s,k.clock);
      return mm(m,rotation(o.axis,angle*o.sign));
@@ -216,12 +217,13 @@ export class Painter{
      }
     }
  }
- drawCar(car,model=0){
+ drawCar(car,model=0,glass=false){
    const u=this.program,gl=this.gl;
    for(let g of this.hero){
-     let part=g.mode==='skin'+model?'body':g.mode,poses=car.pieces[part];
+     if((g.mode==='glass4')!==glass)continue;
+     let part=model!==4&&g.mode==='skin'+model?'body':g.mode,poses=car.pieces[part];
      if(!poses)continue;
-     if(u===this.env)gl.uniform1i(u.trim,part.startsWith('fender')||part.startsWith('hub')?model:0);
+     if(u===this.env)gl.uniform1i(u.trim,glass?4:part.startsWith('fender')||part.startsWith('hub')?model:0);
      for(let m of poses)this.submit(g,m);
    }
    if(u===this.env)gl.uniform1i(u.trim,0);
@@ -305,6 +307,7 @@ export class Painter{
    const see=this.ribbons.filter(g=>visible(cam,g.c,g.r,this.range,2.25));
    see.sort((a,b)=>d2(b.c,cam.eye)-d2(a.c,cam.eye));
    for(let g of see)this.submit(g);
+   if(k.car===4)this.drawCar(this.car,4,true);
    this.rival=null;
    if(state.ghost){
      const g=assemble(k.track,state.ghost,t);
@@ -313,7 +316,9 @@ export class Painter{
        if(a>.02){
          if(state.ghost.champion)this.rival=g;
          gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.depthMask(true);
-         gl.uniform1f(u.ghost,(state.ghost.champion?.78:.51)*a);this.drawCar(g,state.ghost.car||0);gl.uniform1f(u.ghost,0);
+         gl.uniform1f(u.ghost,(state.ghost.champion?.78:.51)*a);this.drawCar(g,state.ghost.car||0);
+         if(state.ghost.car===4)this.drawCar(g,4,true);
+         gl.uniform1f(u.ghost,0);
          gl.disable(gl.CULL_FACE);gl.depthMask(false);
        }
      }

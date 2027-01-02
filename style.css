@@ -95,7 +95,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;border-radius:
 body.touch[data-screen=race] #touch,body.touch[data-screen=countdown] #touch{display:block}
 body.touch #legend{display:none}
 body.touch #meter{top:calc(var(--top) + 94px);bottom:auto}
-#steer,#pedals,#taps{position:absolute;bottom:var(--bottom);display:flex;gap:calc(var(--pad) * .16);pointer-events:auto}
+#steer,#pedals{position:absolute;bottom:var(--bottom);display:flex;gap:calc(var(--pad) * .16);pointer-events:auto}
 #steer{left:var(--left)}
 #pedals{right:var(--right)}
 .circle{width:var(--pad);aspect-ratio:1;border-radius:50%;background:#0b2252b8;border:2px solid #e8f6ffae;box-shadow:0 4px 12px #09133034,inset 0 -4px #070e292f;touch-action:none;font-size:calc(var(--pad) * .24);font-weight:900;pointer-events:auto}
@@ -106,11 +106,7 @@ body.touch #meter{top:calc(var(--top) + 94px);bottom:auto}
 [data-hold=brake]{left:8%}
 [data-act=nitro]{right:4%;color:#ffe658}
 [data-act=nitro].ready{background:linear-gradient(#ffec58,#ffab2c);color:var(--ink);border-color:#fff4b5}
-[data-hold=gas]{background:#087badd1}
 [data-hold=drift]{background:#162657e6}
-#taps{left:50%;transform:translateX(-50%);gap:12px}
-#taps button{width:calc(var(--pad)*.766);font-size:calc(var(--pad)*.31);font-family:var(--num)}
-#taps button.cue{background:#ffe957;color:var(--ink)}
 body.touch #dashboard{left:50%;right:auto;transform:translateX(-50%);font-size:clamp(11px,1.63vw,17px)}
 body.touch.beating #dashboard{bottom:calc(var(--bottom) + clamp(52px,10vh,73px))}
 body.touch #drift{text-align:center}
@@ -202,7 +198,6 @@ body.touch #speed strong{font-size:2.57em}
  #overview{width:92px}
  #touch{--pad:clamp(47px,14vw,64px)}
  body.touch #dashboard{font-size:10.5px}
- body.touch #taps{gap:5px}
  body.touch #reserve{top:-22px;right:-3px}
  body.touch #drift{margin-bottom:10px}
  body.touch #qte{font-size:16px}
@@ -213,7 +208,6 @@ body.touch #speed strong{font-size:2.57em}
  :root{--gutter:9px}
  #raceInfo{min-width:137px;font-size:11px}
  #touch{--pad:44px}
- #taps button{width:40px}
  #start{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){
@@ -226,7 +220,6 @@ body.touch #speed strong{font-size:2.57em}
  body.touch #reserve{right:1px;top:-5.6em;font-size:.98em}
  body.touch #drift{text-align:left}
  body.touch #speed{justify-content:flex-end}
- body.touch #taps{bottom:var(--bottom)}
 }
 @media(orientation:landscape) and (max-width:700px){
  body.touch #dashboard,body.touch.beating #dashboard{left:var(--left);right:auto;bottom:auto;top:calc(var(--top) + 64px);transform:none}

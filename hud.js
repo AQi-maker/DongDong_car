@@ -49,7 +49,7 @@ function projectKart(cam,car,height){
 export function beatHUD(q,cam,car,enabled,touch,rival=null){
  const active=enabled&&q.active;
  document.body.classList.toggle('beating',active);
- el('taps').hidden=!active||!touch;
+ buttons[0].classList.toggle('cue',active&&q.ready);
  rhythm.hidden=!enabled||q.state==='off';
  const tag=el('rivalTag');
  const [x,y]=projectKart(cam,car,2.31);
@@ -76,8 +76,7 @@ export function beatHUD(q,cam,car,enabled,touch,rival=null){
    while(seg<3&&q.t>beat(q.at+seg+1))seg++;
    let f=(q.t-beat(q.at+seg))/(beat(q.at+seg+1)-beat(q.at+seg));
    marker.style.left=clamp((seg+f+.5)*23.81+2.38,2.8,97.2)+'%';
-   buttons[0].classList.toggle('cue',q.ready);
-   display(el('beatText'),q.n>0?'':q.delta>.22?(touch?'踩拍点音符':'跟拍按 J'):'');
+   display(el('beatText'),q.n>0?'':q.delta>.22?(touch?'跟拍点 QTE':'跟拍按 J'):'');
  }else display(el('beatText'),q.state==='bonus'?'四连！ 氮气 +1':q.reason);
 }
 export function updateHUD(k,t,prefs,ghost,champ){

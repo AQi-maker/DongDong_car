@@ -4,16 +4,17 @@ import {Director} from './director.js';
 import {Drive,encode,BOOST,RESET,TAP,USE} from './drive.js';
 import {items} from './racing.js';
 import {League} from './league.js';
-import {transferPanel,sendSave} from './handoff.js?v=7';
+import {transferPanel,sendSave} from './handoff.js?v=8';
 import {paddock} from './paddock.js';
 import {Soundtrack} from './sound.js';
 import {Replay,read,write,best,demo} from './records.js';
 import {el,svg,display,beatHUD,updateHUD} from './hud.js';
 const game=el('game'),canvas=el('world'),body=document.body;
 const overlay=el('overlay'),sheet=el('sheet'),label=el('title');
-const worker=new Worker('./loader.js?v=6',{type:'module'});
+const worker=new Worker('./loader.js?v=8',{type:'module'});
 const pointer=matchMedia('(pointer:coarse)');
-const prefs={online:true,car:0,route:0,quality:'auto',laps:1,auto:true,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
+const prefs={online:true,car:0,route:0,quality:'auto',laps:1,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
+delete prefs.auto; // Remove legacy cruise control on the next settings save.
 prefs.route=+!!prefs.route;prefs.laps=prefs.laps===3?3:1;
 const pageQuery=new URLSearchParams(location.search);
 if(pageQuery.has('course'))prefs.route=pageQuery.get('course')==='1'?1:0;
@@ -66,7 +67,7 @@ function mute(){
 }
 function handleEvent(kind,v){
  if(kind==='finish'){finishTime=worldTime;replay.update(kart);release();showPhase('win')}
- else if(kind==='smash'){blink('boost');toast('撞飞路障！',.67)}
+ else if(kind==='smash'){blink('hit');toast('撞飞路障 · 减速',.67)}
  else if(kind==='bomb'){blink('boost');toast('炸开路障！',.68)}
  else if(kind==='pickup')toast(items[v.kind].name+(usingTouch?' · 点击道具':' · 按 E 使用'),.99);
  else if(kind==='burst')blink('boost');
@@ -297,17 +298,17 @@ function howTo(){
  const keyboard=(...words)=>words.map(w=>'<kbd>'+w+'</kbd>').join('');
  const r=(name,...keys)=>row(name,keyboard(...keys));
  modal('help','玩法说明',
-   '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游每圈都从右侧上彩虹桥，左侧雪城捷径已封闭。绕过五座浮岛后回到雪城。')+(prefs.auto?'小车会自动巡航，按住油门能跑得更快。':'按住油门出发。')+'提前转向，绕过路障和摆锤。使用氮气时能撞飞硬路障，会损失部分车速。</p>'+
-   (usingTouch?'<p><b>左手转向，右手踩油门或漂移。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
-    r('左右转向','A','D','←','→')+r('油门 / 刹车','W','S')+r('按住漂移，松开小喷','空格')+r('氮气加速 / 使用道具','Shift','E')+r('回到赛道 / 暂停','R','Esc'))+
+   '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游每圈都从右侧上彩虹桥，左侧雪城捷径已封闭。绕过五座浮岛后回到雪城。')+'倒计时后自动全速前进。急弯前按住漂移，顺着弯道转向，出弯时松开小喷。撞飞硬路障会减速，氮气和爆发能减少速度损失。</p>'+
+   (usingTouch?'<p><b>左手转向，右手漂移或点 QTE。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
+    r('左右转向','A','D','←','→')+r('刹车','S','↓')+r('按住漂移，松开小喷','空格')+r('氮气加速 / 使用道具','Shift','E')+r('回到赛道 / 暂停','R','Esc'))+
    '<p><b>漂移和加速带可以蓄氮。</b>过弯时按住漂移，出现“松开小喷”后松手，还能获得一段加速。</p>'+
-   '<p><b>节拍四连</b>　菱形到亮格时，'+(usingTouch?'点音符键或车顶横条':'按 '+keyboard('J'))+'。连续命中四拍就能攒一瓶额外氮气。</p>'+
-   '<p><b>道具</b>　'+(usingTouch?'点方向键上方的道具':'按 '+keyboard('E'))+' 使用。仅存一个，新道具会替换旧的。磁铁吸金，炸弹清除前方路障，无敌可穿过路障和摆锤，爆发比氮气更快、更短。</p>'+
-   '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。各级需累计跑完 1、2、3、5 圈，分别花费 30、100、170、300 枚金币。升满级共 600 枚，解锁曜影 GT。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
+   '<p><b>节拍四连</b>　菱形到亮格时，'+(usingTouch?'点右下角 QTE 或车顶横条':'按 '+keyboard('J'))+'。连续命中四拍就能攒一瓶额外氮气。</p>'+
+   '<p><b>道具</b>　'+(usingTouch?'点方向键上方的道具':'按 '+keyboard('E'))+' 使用。仅存一个，新道具会替换旧的。磁铁吸金，炸弹清除前方路障，无敌可穿过路障，爆发比氮气更快、更短。</p>'+
+   '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。各级需累计跑完 1、2、3、5、8 圈，分别花费 30、100、170、300、450 枚金币。Lv.5 解锁曜影 GT，Lv.6 解锁封闭式超跑炽翼 V12。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
    '<p><b>游客存档</b>　车手凭证保存在当前浏览器。清除站点数据后将无法找回原车库。关闭全服排名后，练习金币独立保存。</p>'+
    btn('back','知道了','check',true));
 }
-const labels={online:'全服排名与云端车库',quality:'画质',laps:'圈数',auto:'自动巡航',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
+const labels={online:'全服排名与云端车库',quality:'画质',laps:'圈数',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
 function pref(key,choices,disable=false){
  let val=prefs[key],attrs=' data-opt="'+key+'" '+(disable?'disabled':'');
  let input=choices?'<select'+attrs+'>'+choices.map(([v,t])=>'<option value="'+v+'"'+(val==v?' selected':'')+'>'+t+'</option>').join('')+'</select>':
@@ -320,7 +321,7 @@ function settings(){
    (!racing&&!demo?transferPanel():'')+
    pref('quality',[['auto','自动'],['low','流畅'],['medium','均衡'],['high','精细']])+
    (!racing?pref('laps',[[1,'1 圈'],[3,'3 圈']]):'')+
-   pref('music')+pref('sfx')+pref('auto')+pref('assist')+pref('combo')+pref('map')+
+   pref('music')+pref('sfx')+pref('assist')+pref('combo')+pref('map')+
    (!racing?pref('online')+pref('orbit'):'')+pref('ghost')+pref('comfort')+
    pref('touch',[['auto','自动'],['on','显示'],['off','隐藏']])+pref('fps')+
    '<p class="quiet">'+(sound.warning||'原创配乐《跳过云朵》 · 120 BPM')+'<br>联网完赛会提交本局驾驶操作。公开榜展示随机车手名、车型、等级和成绩，冠军可供影车挑战。车手凭证仅保存在此浏览器，清除站点数据会丢失。练习车库与全服车库独立。</p>');
@@ -404,14 +405,16 @@ function use(){
  pending|=USE;
 }
 function tap(){
- if(phase==='race'&&prefs.combo&&!dialog&&qte.active)pending|=TAP;
+ if(phase!=='race'||dialog)return;
+ if(!prefs.combo){toast('可在设置中开启节拍挑战',1.05);return}
+ if(qte.active)pending|=TAP;
 }
 const on=(name,...keys)=>keys.some(key=>pressed.has(key))||[...held.values()].some(n=>n.dataset.hold===name);
 function input(){
  const steer=steering.size?touchSteer:(+on('right','ArrowRight','KeyD')-on('left','ArrowLeft','KeyA'));
- return {steer,gas:on('gas','KeyW','ArrowUp'),brake:on('brake','KeyS','ArrowDown'),drift:on('drift','Space')};
+ return {steer,brake:on('brake','KeyS','ArrowDown'),drift:on('drift','Space')};
 }
-const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyR','KeyP','Space','KeyJ','KeyE','ShiftLeft','ShiftRight','Enter'];
+const keys=['ArrowLeft','ArrowRight','ArrowDown','KeyA','KeyD','KeyS','KeyR','KeyP','Space','KeyJ','KeyE','ShiftLeft','ShiftRight','Enter'];
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
  const c=e.code;
@@ -513,7 +516,7 @@ function advance(dt){
    if(!remaining){
      drive.offset=Math.round(go/H);showPhase('race');accum=0;
      if(champion)toast('挑战 '+champion.badge,1.9);
-     if(!prefs.auto)toast(usingTouch?'按住油门出发':'按住 W 出发',2.1);
+
    }
  }
  if(phase==='race'){

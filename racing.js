@@ -1,14 +1,15 @@
 // Shared, deterministic race rules. All pickups have a road coordinate, never a screen coordinate.
-export const VERSION='sky-5';
+export const VERSION='sky-6';
 export const cars=[
  {name:'红梅 07',paint:'#ff515a',type:'均衡',level:1,grip:0,launch:0,top:0},
  {name:'薄荷海豚',paint:'#17dfc6',type:'灵巧',level:2,grip:.9,launch:.24,top:-.22},
  {name:'星际彗星',paint:'#a586ff',type:'极速',level:4,grip:-.35,launch:.37,top:.48},
- {name:'曜影 GT',paint:'#193264',type:'竞速',level:5,grip:.4,launch:.64,top:.8}
+ {name:'曜影 GT',paint:'#193264',type:'竞速',level:5,grip:.4,launch:.64,top:.8},
+ {name:'炽翼 V12',paint:'#ff8823',type:'超跑',level:6,grip:1.22,launch:1.18,top:1.58}
 ];
 // Indexed by current level. Prices are consecutive, required full laps are cumulative.
-export const costs=[0,30,100,170,300];
-export const requiredLaps=[0,1,2,3,5];
+export const costs=[0,30,100,170,300,450];
+export const requiredLaps=[0,1,2,3,5,8];
 export function remaining(p,target=p.level+1){
  const price=costs.slice(p.level,target).reduce((a,b)=>a+b,0);
  const coins=Math.max(0,price-p.coins),laps=Math.max(0,requiredLaps[target-1]-(p.completed||0));
@@ -21,7 +22,7 @@ export const items={
  burst:{name:'爆发',color:'#aa84ff',seconds:1.08}
 };
 export function tuning(level=1,car=0){
- const L=Number.isInteger(level)&&level>=1&&level<=5?level:1;
+ const L=Number.isInteger(level)&&level>=1&&level<=costs.length?level:1;
  const model=Number.isInteger(car)&&cars[car]?.level<=L?car:0;
  const b=L-1,c=cars[model];
  return {level:L,car:model,grip:.76*b+c.grip,launch:1.02*b+c.launch,top:1.27*b+c.top};
@@ -56,7 +57,7 @@ export function circuitProps(track){
  let n=0;
  for(let s=10;s<route-16;s+=track.id?38:58){
    let h=groups.find(g=>g.s>=s-9&&g.s<s+34);
-   let target=h?-h.side*1.88:[0,1.35,-1.52,0,-1.36,1.55][n%6];n++;
+   let target=h?-h.side*2.62:[0,1.66,-2.28,0,-1.65,2.32][n%6];n++;
    for(let i=0;i<5;i++){
      let x=s+i*3.68,u=lane(x,target+.35*Math.sin(i*.77+n*1.4));
      if(u!==null)put(x,u,'coin');

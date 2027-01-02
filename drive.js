@@ -6,8 +6,8 @@ import {Combo} from './timing.js';
 export const BOOST=8,USE=16,RESET=32,TAP=64,BASE=16384;
 export function encode(input,prefs,actions){
  return ((7+Math.round(7*clamp(input.steer,-1,1)))<<10) |
-  (input.gas?1:0)|(input.brake?2:0)|(input.drift?4:0)|actions|
-  (prefs.auto?128:0)|(prefs.assist?256:0)|(prefs.combo?512:0);
+  (input.brake?2:0)|(input.drift?4:0)|actions|
+  (prefs.assist?256:0)|(prefs.combo?512:0);
 }
 export class Drive{
  constructor(kart,onBeat){
@@ -24,9 +24,9 @@ export class Drive{
  step(word){
    const k=this.k,x=this.cmd;
    x.steer=((word>>10)-7)/7;
-   x.gas=!!(word&1);x.brake=!!(word&2);x.drift=!!(word&4);
+   x.brake=!!(word&2);x.drift=!!(word&4);
    x.boost=!!(word&BOOST);x.item=!!(word&USE);x.reset=!!(word&RESET);
-   k.prefs.auto=!!(word&128);k.prefs.assist=!!(word&256);
+   k.prefs.assist=!!(word&256);
    k.step(x,H);
    const t=(this.offset+(++this.tick))*H;
    this.qte.tick(t);
@@ -67,11 +67,12 @@ export function verifyRun(track,laps,level,car,data){
 }
 
 // Only the winner's sampled vehicle poses are public. Do not send raw player inputs back.
+// A 16-bit station measured in twelfths of a metre fits the entire 4.17 km route.
 export function ghostBytes(path){
  const bytes=new Uint8Array(path.length*24),v=new DataView(bytes.buffer);
  for(let i=0;i<path.length;i++){
    const [t,s,u,a,slip,z,pitch,roll,wheel,steer,lap]=path[i],b=i*24;
-   v.setUint32(b,Math.round(t*1000));v.setUint16(b+4,Math.round(s*16));
+   v.setUint32(b,Math.round(t*1000));v.setUint16(b+4,Math.round(s*12));
    v.setInt16(b+6,Math.round(u*1000));v.setInt16(b+8,Math.round(a*9800));
    v.setInt16(b+10,Math.round(slip*20000));v.setFloat32(b+12,z);
    v.setInt8(b+16,Math.round(pitch*100));v.setInt8(b+17,Math.round(roll*100));
@@ -87,7 +88,7 @@ export function decodeGhost(str){
  if(a.length%24||a.length<48)throw Error('影车记录不完整');
  const v=new DataView(a.buffer),trace=[];
  for(let i=0;i<a.length;i+=24){
-   const row=[v.getUint32(i)/1000,v.getUint16(i+4)/16,v.getInt16(i+6)/1000,v.getInt16(i+8)/9800,
+   const row=[v.getUint32(i)/1000,v.getUint16(i+4)/12,v.getInt16(i+6)/1000,v.getInt16(i+8)/9800,
      v.getInt16(i+10)/20000,v.getFloat32(i+12),v.getInt8(i+16)/100,v.getInt8(i+17)/100,
      v.getFloat32(i+18),v.getInt8(i+22)/300,v.getUint8(i+23)];
    if(!row.every(Number.isFinite)||row[0]<(trace.at(-1)?.[0]||0))throw Error('影车轨迹异常');

@@ -26,6 +26,14 @@ export function assemble(track,k,t,deploy=k.burn){
  // Keep the scarf tails clear of the alternate high wing supports at full suspension travel.
  const ribbon=k.car?mm(scarf,[1,0,0,0,0,.364,0,.869*.636,0,0,1,0]):scarf;
  let pieces={body:[cab],head:[head],scarf:[ribbon]};
+ if(k.car===4){
+   // Scale the complete driver and head about the same seat datum, inside the roof.
+   const seat=[.738,0,0,0,0,.738,0,-.025,0,0,.738,-.123];
+   const yaw=mm(pivot(Z,-sway*.61,[0,.17,1.15]),pivot(Y,k.corner*.036,[0,.13,1.09]));
+   const lift=smooth(.03,.98,deploy||0);
+   pieces={body:[mm(cab,seat)],head:[mm(mm(cab,seat),yaw)],skin4:[cab],glass4:[cab],
+     wing4:[mm(cab,pivot(X,.173*lift,[0,1.817,1.258]))]};
+ }
  if(k.car===3){
    const lift=smooth(.04,.98,deploy||0);
    pieces.wing3=[mm(cab,mm(at(0,.012*lift,.163*lift),pivot(X,.19*lift,[0,1.457,1.355])))];
@@ -40,7 +48,9 @@ export function assemble(track,k,t,deploy=k.burn){
     list.push(mm(m,rotation(X,k.wheel)));
     guards.push(m);
    }
-   pieces['wheel'+i]=list;pieces['fender'+i]=guards;pieces[(k.car===3?'alloy':'hub')+i]=list;
+   pieces['wheel'+i]=list;
+   if(k.car!==4)pieces['fender'+i]=guards;
+   pieces[(k.car===4?'rim4':k.car===3?'alloy':'hub')+i]=list;
  }
  return {pieces,rig,cab,p,o,side:x};
 }
@@ -81,9 +91,9 @@ export class Director{
      const yaw=garage?this.yaw:-.596+.056*Math.sin(time*.324);
      const direction=add(mul(f,Math.cos(yaw)),r,Math.sin(yaw));
      const compact=aspect<1.04,portrait=aspect<.78;
-     const radius=compact?5.02+.42*smooth(.58,.96,aspect):5.42;
+     const radius=(compact?5.02+.42*smooth(.58,.96,aspect):5.42)+(k.car===4&&!garage?.48:0);
      eye=add(hero,direction,radius);eye[2]=hero[2]+1.26+Math.sin(time*.48)*.062;
-     aim=add(hero,Z,-.07);
+     aim=add(hero,Z,k.car===4&&!garage?-.173:-.07);
      lens=compact?Math.max(.552,.451/aspect):Math.max(.338,.657/aspect);
      dx=compact?0:.419;dy=compact?(portrait?.063:.046):-.016;roll=0;
      if(garage){
@@ -101,8 +111,8 @@ export class Director{
      const u=w*w*(3-2*w),a=u*TAU;
      let qd=smooth(0,.288,w)*smooth(1,.712,w);
      const radial=add(mul(f,-Math.cos(a)),r,Math.sin(a));
-     eye=add(hero,radial,mix(distance,4.95,qd));eye[2]=mix(rear[2],hero[2]+1.028,qd);
-     aim=lerp(target,add(hero,Z,-.057),qd);
+     eye=add(hero,radial,mix(distance,k.car===4?5.6:4.95,qd));eye[2]=mix(rear[2],hero[2]+1.028,qd);
+     aim=lerp(target,add(hero,Z,k.car===4?-.153:-.057),qd);
      lens=mix(lens,Math.max(.343,.446/aspect),qd);dy*=1-qd;
    }
    return camera(eye,aim,lens,aspect,dx,dy,roll,508);

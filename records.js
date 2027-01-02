@@ -1,12 +1,31 @@
+import {VERSION} from './racing.js';
 import {clamp,mix} from './motion.js';
 // Demonstration drives have a separate guest identity and never replace a player's best.
 export const demo=typeof location!=='undefined'&&new URLSearchParams(location.search).get('driver')==='demo';
 const prefix=demo?'cloudkart.demo.v1.':'cloudkart.v1.';
+// Persistent identity and settings are shared across seasons. Keep late writes
+// from still-open trial tabs out of new balances, pending runs and local ghosts.
+export const storageName=key=>prefix+(/^(?:pb\.|league\.|practice\.)/.test(key)?VERSION+'.':'')+key;
+export function retireTrial(){
+ try{
+   for(const k of ['pb.0.1','pb.0.3','pb.1.1','pb.1.3','league.pending'])localStorage.removeItem(prefix+k);
+   for(const k of ['league.driver','practice.garage']){
+     const old=localStorage.getItem(prefix+k);
+     if(!old)continue;
+     if(localStorage.getItem(storageName(k))===null){
+       const p=JSON.parse(old);
+       if(p&&typeof p==='object')localStorage.setItem(storageName(k),JSON.stringify({...p,coins:0}));
+     }
+     localStorage.removeItem(prefix+k);
+   }
+   return true;
+ }catch{return false}
+}
 export function read(key,base){
- try{return JSON.parse(localStorage.getItem(prefix+key))??base}catch{return base}
+ try{return JSON.parse(localStorage.getItem(storageName(key)))??base}catch{return base}
 }
 export function write(key,value){
- try{localStorage.setItem(prefix+key,JSON.stringify(value));return true}catch{return false}
+ try{localStorage.setItem(storageName(key),JSON.stringify(value));return true}catch{return false}
 }
 const id=(track,laps)=>'pb.'+track.id+'.'+laps;
 export function best(track,laps){

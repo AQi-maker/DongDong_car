@@ -27,15 +27,15 @@ body.touch #steer,body.touch #pedals{gap:var(--space)}
 body.touch #steer{bottom:var(--bottom);touch-action:none}
 #steer .circle{border-radius:38%;background:#132d61b8;box-shadow:inset 0 -4px #0f254556,0 3px 15px #0c2e5133}
 #steer .circle.down{background:#91f9ff}
-#pedals [data-hold=gas]{order:2;background:linear-gradient(145deg,#1ce3ca,#0c83ad);border-color:#ccfff7}
 #pedals [data-hold=drift]{background:linear-gradient(145deg,#5967f8ed,#352490eb);border-color:#dce9ff}
 #pedals [data-hold].down{filter:brightness(1.23);color:white}
-body.touch #brake,body.touch #useItem,body.touch #taps,body.touch [data-act=nitro]{position:absolute;width:var(--aux);bottom:calc(var(--bottom) + var(--step));font-size:max(12px,calc(var(--pad)*.202))}
+body.touch #brake,body.touch #useItem,body.touch [data-act=nitro]{position:absolute;width:var(--aux);bottom:calc(var(--bottom) + var(--step));font-size:max(12px,calc(var(--pad)*.202))}
 body.touch #brake{left:calc(var(--left) + (var(--pad) - var(--aux))*.5);background:#502848cc;border-color:#ffd3e2}
 body.touch #useItem{left:calc(var(--left) + var(--step) + (var(--pad) - var(--aux))*.5)}
 body.touch #useItem kbd{display:none}
-body.touch #taps{left:auto;right:calc(var(--right) + var(--step) + (var(--pad) - var(--aux))*.5);transform:none;z-index:3}
-body.touch #taps button{width:100%;font:inherit;display:flex;flex-direction:column;background:#122959ef;border-color:#ffd960;color:#fff6cb}
+body.touch #taps{order:2;display:flex;width:var(--pad);font-size:max(12px,calc(var(--pad)*.21))}
+body.touch #taps button{width:100%;font:inherit;font-weight:900;display:flex;flex-direction:column;gap:1px;background:linear-gradient(150deg,#06baa9,#036992);border-color:#affff5;color:white}
+body.touch #taps button.down{filter:brightness(1.2)}
 body.touch #taps button svg{height:43%}
 body.touch #taps button.cue{background:#ffdf43;color:#142b59;box-shadow:0 0 0 4px #ffdb5260,0 0 16px #ffcd6b}
 body.touch [data-act=nitro]{bottom:var(--step);right:calc((var(--pad) - var(--aux))*.5)}
@@ -198,6 +198,7 @@ body.touch #useItem{left:calc(var(--steerX) + var(--steerSize) + var(--space) + 
 #turnCar svg{width:17px;height:17px}
 .cars .choice[data-model="3"] i{background:linear-gradient(112deg,#172957 46%,#03d9ef 47% 57%,#1b3462 58% 64%,#ff653e 65% 74%,#0c1c40 75%)}
 .cars .choice{white-space:nowrap}
+.cars .choice[data-model="4"] i{background:linear-gradient(112deg,#ff670e 30%,#ffb428 30% 55%,#152033 56% 72%,#ff740f 72%)}
 @media(max-width:775px) and (orientation:landscape){
  [data-dialog=garage] #modal{width:min(48vw,364px);padding:12px}
  .cars{gap:4px}.cars .choice{font-size:clamp(11px,1.85vw,13px)}.choice small{font-size:10px}
@@ -264,4 +265,16 @@ body.touch #telemetry{top:28%;bottom:auto;font-size:10px}
 }
 @media(min-aspect-ratio:104/100) and (max-height:395px){
  #start .rush{display:none}
+}
+
+/* Keep all five models visible beside the car, even on compact landscape screens. */
+[data-dialog=garage] #modal{container-type:inline-size}
+.cars{gap:clamp(2px,1.04cqi,6px)}
+.cars .choice{font-size:clamp(10.5px,3.84cqi,15px);padding-inline:0}
+.cars .choice small{font-size:clamp(10px,3.3cqi,12px)}
+@container(max-width:285px){
+ .cars .choice{letter-spacing:-.3px;gap:4px;border-radius:10px}
+ .cars .choice small{letter-spacing:-.6px}
+ .cars .choice[data-model="4"]{font-size:10.5px}
+ .cars .choice{border-width:1px}
 }

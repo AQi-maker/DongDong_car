@@ -1,5 +1,5 @@
 import {VERSION,cars,costs,remaining} from './racing.js';
-import {read,write,demo} from './records.js';
+import {read,write,demo,retireTrial} from './records.js';
 import {elapsedMS,peak100,decodeGhost} from './drive.js';
 
 // Public domain, no service credentials. The client knows only its own random driver key.
@@ -16,6 +16,7 @@ function driverKey(){
  }
  return key;
 }
+retireTrial();
 const key=driverKey();
 async function api(action,data={},timeout=7200){
  const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),timeout);
@@ -33,7 +34,7 @@ async function api(action,data={},timeout=7200){
  }finally{clearTimeout(id)}
 }
 function profile(raw){
- const valid=raw&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=5&&Number.isInteger(raw.coins)&&raw.coins>=0;
+ const valid=raw&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=costs.length&&Number.isInteger(raw.coins)&&raw.coins>=0;
  return valid?{...raw,completed:Number.isSafeInteger(raw.completed)&&raw.completed>=0?raw.completed:0}:{...empty};
 }
 export class League{

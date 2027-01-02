@@ -7,33 +7,33 @@
 <meta name="description" content="和 DongDong 一起穿越五座浮岛。漂移过弯，跟着节拍赢氮气，收集金币升级赛车，在双榜挑战冠军影车。免费 3D 网页赛车。">
 <title>云上飞车 · DongDong</title>
 <meta property="og:title" content="云上飞车 · DongDong">
-<meta property="og:description" content="雪城起跑，云海飞驰。驾驶敞篷赛车环游五座浮岛，跟着钢琴节拍赢氮气，挑战全服冠军。">
+<meta property="og:description" content="雪城起跑，云海飞驰。驾驶赛车环游五座浮岛，跟着钢琴节拍赢氮气，挑战全服冠军。">
 <meta property="og:image" content="https://aqi-maker.github.io/DongDong_car/cover.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="./sheep.svg">
-<link rel="stylesheet" href="./style.css?v=5">
-<link rel="stylesheet" href="./league.css?v=6">
+<link rel="stylesheet" href="./style.css?v=8">
+<link rel="stylesheet" href="./league.css?v=8">
 <script type="importmap">
 {
   "imports": {
-    "./director.js": "./director.js?v=5",
-    "./drive.js": "./drive.js?v=5",
-    "./effects.js": "./effects.js?v=5",
-    "./hud.js": "./hud.js?v=5",
-    "./league.js": "./league.js?v=5",
-    "./motion.js": "./motion.js?v=5",
-    "./paddock.js": "./paddock.js?v=5",
-    "./racing.js": "./racing.js?v=5",
-    "./records.js": "./records.js?v=5",
-    "./renderer.js": "./renderer.js?v=6",
-    "./shaders.js": "./shaders.js?v=5",
-    "./sound.js": "./sound.js?v=5",
-    "./timing.js": "./timing.js?v=5"
+    "./director.js": "./director.js?v=8",
+    "./drive.js": "./drive.js?v=8",
+    "./effects.js": "./effects.js?v=8",
+    "./hud.js": "./hud.js?v=8",
+    "./league.js": "./league.js?v=8",
+    "./motion.js": "./motion.js?v=8",
+    "./paddock.js": "./paddock.js?v=8",
+    "./racing.js": "./racing.js?v=8",
+    "./records.js": "./records.js?v=8",
+    "./renderer.js": "./renderer.js?v=8",
+    "./shaders.js": "./shaders.js?v=8",
+    "./sound.js": "./sound.js?v=8",
+    "./timing.js": "./timing.js?v=8"
   }
 }
 </script>
-<link rel="modulepreload" href="./renderer.js?v=6">
+<link rel="modulepreload" href="./renderer.js?v=8">
 </head>
 <body data-screen="loading">
 <svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -80,8 +80,8 @@
   <h1><img src="./logo.svg" alt="DongDong 云上飞车"></h1>
   <div id="courseMenu">
    <div id="routes" role="group" aria-label="赛道">
-    <button data-route="0" aria-pressed="true">五岛环游<small>3.94 km</small></button>
-    <button data-route="1" aria-pressed="false">雪城短道<small>871 m</small></button>
+    <button data-route="0" aria-pressed="true">五岛环游<small>4.17 km</small></button>
+    <button data-route="1" aria-pressed="false">雪城短道<small>931 m</small></button>
    </div>
    <div id="lapPick" role="group" aria-label="选择比赛长度">
     <span><svg aria-hidden="true"><use href="#retry"/></svg>圈数</span>
@@ -96,7 +96,7 @@
    <div id="personal" hidden><svg><use href="#time"/></svg><span></span></div>
   </div>
  </section>
- <div id="legend"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>空格</kbd> 漂移</span><span><kbd>Shift</kbd> 氮气</span><span><kbd>J</kbd> 节拍</span><span><kbd>E</kbd> 道具</span></div>
+ <div id="legend"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>空格</kbd> 漂移</span><span><kbd>Shift</kbd> 氮气</span><span><kbd>J</kbd> QTE</span><span><kbd>E</kbd> 道具</span></div>
  <div id="hud">
   <div id="raceInfo">
    <div class="timing"><svg><use href="#time"/></svg><span id="clock">0:00.000</span><b id="laps">1 / 1</b></div>
@@ -125,11 +125,10 @@
     <button class="circle" data-hold="right" aria-label="向右"><svg><use href="#arrow"/></svg></button>
    </div>
    <div id="pedals">
-    <button class="circle" data-hold="gas">油门</button>
+    <div id="taps"><button class="circle" data-beat="0" aria-label="QTE 节拍"><svg><use href="#music"/></svg><span>QTE</span></button></div>
     <button class="circle" data-hold="drift">漂移</button>
     <button class="circle" data-act="nitro" aria-label="氮气"><svg><use href="#bolt"/></svg></button>
    </div>
-   <div id="taps" hidden><button class="circle" data-beat="0" aria-label="节拍"><svg><use href="#music"/></svg><span>节拍</span></button></div>
   </div>
  </div>
  <button id="skip">跳过环绕 <svg><use href="#rush"/></svg></button>
@@ -153,6 +152,6 @@
  </div>
  <noscript>请在浏览器中开启 JavaScript 来驾驶小车。</noscript>
 </main>
-<script type="module" src="./game.js?v=7"></script>
+<script type="module" src="./game.js?v=8"></script>
 </body>
 </html>
