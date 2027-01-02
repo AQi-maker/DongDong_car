@@ -1,10 +1,10 @@
 import {Circuit,Kart,H,clamp,fmt} from './motion.js';
 import {Painter} from './renderer.js';
 import {Director} from './director.js';
-import {Drive,encode,BOOST,RESET,TAP,USE} from './drive.js';
+import {Drive,encode,BOOST,RESET,TAP} from './drive.js';
 import {items} from './racing.js';
 import {League} from './league.js';
-import {transferPanel,sendSave} from './handoff.js?v=11';
+import {transferPanel,sendSave} from './handoff.js?v=13';
 import {paddock} from './paddock.js';
 import {Soundtrack} from './sound.js';
 import {Replay,read,write,best,demo} from './records.js';
@@ -13,7 +13,9 @@ const game=el('game'),canvas=el('world'),body=document.body;
 const overlay=el('overlay'),sheet=el('sheet'),label=el('title');
 const worker=new Worker('./loader.js?v=8',{type:'module'});
 const pointer=matchMedia('(pointer:coarse)');
-const prefs={online:true,car:0,route:0,quality:'auto',laps:1,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,combo:true,fps:false,touch:'auto',...read('options',{})};
+// Past versions persisted combo:true even when the player had never opted in.
+const {qteEnabled,...savedOptions}=read('options',{})||{};
+const prefs={online:true,car:0,route:0,quality:'auto',laps:1,assist:true,ghost:false,map:true,orbit:true,comfort:matchMedia('(prefers-reduced-motion:reduce)').matches,mute:false,music:75,sfx:54,fps:false,touch:'auto',...savedOptions,combo:qteEnabled===true};
 delete prefs.auto; // Remove legacy cruise control on the next settings save.
 prefs.route=+!!prefs.route;prefs.laps=prefs.laps===3?3:1;
 const pageQuery=new URLSearchParams(location.search);
@@ -35,7 +37,20 @@ let lastFlash=0,finishTime=0,usingTouch=false,ready=false,dirty=true,lastSize=''
 let scale=1,quality=2,perf={start:0,frames:0,slow:0,fast:0,fps:0};
 const autoTouch=()=>pointer.matches||navigator.maxTouchPoints>0&&innerWidth<=960;
 const gaming=()=>phase==='race'||phase==='countdown'||phase==='orbit';
-function optionSave(){write('options',prefs)}
+function optionSave(){
+ const {combo,...options}=prefs;
+ write('options',{...options,qteEnabled:combo});
+}
+function showQTE(){
+ el('taps').hidden=el('beatKey').hidden=!prefs.combo;
+ if(!prefs.combo){
+   pending&=~TAP;
+   el('qte').hidden=true;
+   body.classList.remove('beating');
+   el('taps').firstElementChild.classList.remove('cue','down');
+ }
+}
+showQTE();
 function touchMode(force=false){
  usingTouch=prefs.touch==='on'||prefs.touch==='auto'&&(autoTouch()||force);
  body.classList.toggle('touch',usingTouch);
@@ -69,14 +84,15 @@ function handleEvent(kind,v){
  if(kind==='finish'){finishTime=worldTime;replay.update(kart);release();showPhase('win')}
  else if(kind==='smash'){blink('hit');toast('撞飞路障 · 减速',.67)}
  else if(kind==='bomb'){blink('boost');toast('炸开路障！',.68)}
- else if(kind==='pickup')toast(items[v.kind].name+(usingTouch?' · 点击道具':' · 按 E 使用'),.99);
- else if(kind==='burst')blink('boost');
+ else if(kind==='clearRoad')toast('前方已畅通',.72);
+ else if(kind==='burst'){blink('boost');toast('超级加速！',.7)}
+ else if(kind==='magnet'||kind==='shield')toast(items[kind].name+'生效 · '+items[kind].seconds+' 秒',.75);
  else if(kind==='lap')toast('第 '+kart.lap+' 圈  ·  '+fmt(v),2);
  else if(kind==='hit'||kind==='rail')blink('hit');
  else if(kind==='pad'||kind==='nitro')blink('boost');
  else if(kind==='reset'){toast('已返回赛道',1);director.reset();painter.reset()}
  if(painter)painter.event(kind,kart,v);
- sound.event(kind,typeof v==='number'?v:0);
+ if(kind!=='pickup')sound.event(kind,typeof v==='number'?v:0);
 }
 function setKart(){
  kart=new Kart(tracks[prefs.route],{...prefs,level:league.driver.level,car:league.car},handleEvent);
@@ -299,16 +315,16 @@ function howTo(){
  const r=(name,...keys)=>row(name,keyboard(...keys));
  modal('help','玩法说明',
    '<p>'+(prefs.route?'雪城短道走左侧，右侧彩虹桥已封闭。':'五岛环游每圈都从右侧上彩虹桥，左侧雪城捷径已封闭。绕过五座浮岛后回到雪城。')+'倒计时后自动全速前进。高速直冲急弯容易撞上外栏。蓝色弯道预告亮起时先准备，等黄色「左漂」或「右漂」出现再转向并按住漂移，出弯松手小喷。也可以先刹车再转向。撞飞硬路障会减速，氮气和爆发能减少速度损失。</p>'+
-   (usingTouch?'<p><b>左手转向，右手漂移或点 QTE。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
-    r('左右转向','A','D','←','→')+r('刹车','S','↓')+r('按住漂移，松开小喷','空格')+r('氮气加速 / 使用道具','Shift','E')+r('回到赛道 / 暂停','R','Esc'))+
+   (usingTouch?'<p><b>左手转向，右手漂移。</b>点击闪电消耗一格氮气。两侧按键可以同时按住。</p>':
+    r('左右转向','A','D','←','→')+r('刹车','S','↓')+r('按住漂移，松开小喷','空格')+r('氮气加速','Shift')+r('回到赛道 / 暂停','R','Esc'))+
    '<p><b>漂移和加速带可以蓄氮。</b>过弯时按住漂移，出现“松开小喷”后松手，还能获得一段加速。</p>'+
-   '<p><b>节拍四连</b>　菱形到亮格时，'+(usingTouch?'点右下角 QTE 或车顶横条':'按 '+keyboard('J'))+'。连续命中四拍就能攒一瓶额外氮气。</p>'+
-   '<p><b>道具</b>　'+(usingTouch?'点方向键上方的道具':'按 '+keyboard('E'))+' 使用。仅存一个，新道具会替换旧的。磁铁吸金，炸弹清除前方路障，无敌可穿过路障，爆发提供 1.08 秒超级加速，比 1.78 秒氮气更快。</p>'+
+   '<p><b>道具自动生效</b>　碰到就用。磁铁吸金币，炸弹清除前方路障，无敌可穿过障碍，爆发立即超级加速 1.08 秒。同类道具刷新时长，不同效果可以同时生效。</p>'+
+   '<p><b>QTE 节拍挑战</b>　'+(prefs.combo?'菱形到亮格时，'+(usingTouch?'点右下角 QTE 或车顶横条':'按 '+keyboard('J'))+'。':'默认关闭，可在「设置」里开启。')+'连续命中四拍可获得一次额外氮气。</p>'+
    '<p><b>车库与全服榜</b>　跑完全程才结算。五岛每圈有 300 枚金币，短道有 90 枚。在车库里选中喜欢的赛车，达到圈数后可直接用金币解锁，无需先买其他车。各车性能固定。常速为无加速道具的平直路段极速，零百为静止至 100 km/h 的时间，转向与抓地以车库最佳值为 100。氮气和超级加速两行分别列出平路极速和时速 100 km/h 时的加速度。两条路线、两种圈数分别排名，可下载冠军影车同场挑战。</p>'+
    '<p><b>游客存档</b>　车手凭证保存在当前浏览器。清除站点数据后将无法找回原车库。关闭全服排名后，练习金币独立保存。</p>'+
    btn('back','知道了','check',true));
 }
-const labels={online:'全服排名与云端车库',quality:'画质',laps:'圈数',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
+const labels={online:'全服排名与云端车库',quality:'画质',laps:'圈数',assist:'弯道辅助',ghost:'个人最佳影车',map:'小地图',orbit:'起跑环绕',combo:'QTE 节拍挑战',touch:'触控按键',comfort:'减少晃动',music:'钢琴配乐',sfx:'游戏音效',fps:'显示帧率'};
 function pref(key,choices,disable=false){
  let val=prefs[key],attrs=' data-opt="'+key+'" '+(disable?'disabled':'');
  let input=choices?'<select'+attrs+'>'+choices.map(([v,t])=>'<option value="'+v+'"'+(val==v?' selected':'')+'>'+t+'</option>').join('')+'</select>':
@@ -318,12 +334,13 @@ function pref(key,choices,disable=false){
 function settings(){
  const racing=gaming();
  modal('settings','设置',
-   (!racing&&!demo?transferPanel():'')+
+   pref('combo')+
    pref('quality',[['auto','自动'],['low','流畅'],['medium','均衡'],['high','精细']])+
    (!racing?pref('laps',[[1,'1 圈'],[3,'3 圈']]):'')+
-   pref('music')+pref('sfx')+pref('assist')+pref('combo')+pref('map')+
+   pref('music')+pref('sfx')+pref('assist')+pref('map')+
    (!racing?pref('online')+pref('orbit'):'')+pref('ghost')+pref('comfort')+
    pref('touch',[['auto','自动'],['on','显示'],['off','隐藏']])+pref('fps')+
+   (!racing&&!demo?transferPanel():'')+
    '<p class="quiet">'+(sound.warning||'原创配乐《跳过云朵》 · 120 BPM')+'<br>联网完赛会提交本局驾驶操作。公开榜展示随机车手名、车型、等级和成绩，冠军可供影车挑战。车手凭证仅保存在此浏览器，清除站点数据会丢失。练习车库与全服车库独立。</p>');
 }
 sheet.addEventListener('input',e=>{
@@ -331,6 +348,7 @@ sheet.addEventListener('input',e=>{
  prefs[key]=n.type==='checkbox'?n.checked:n.type==='range'||key==='laps'?+n.value:n.value;
  if(key==='quality'||key==='fps')configure();
  if(key==='touch')touchMode();
+ if(key==='combo')showQTE();
  if(key==='online'&&prefs.online)league.connect();
  if(key==='music'||key==='sfx'){if(prefs[key]>0)prefs.mute=false;setSound()}
  if(key==='comfort'&&prefs.comfort&&phase==='orbit')skip();
@@ -396,25 +414,15 @@ function nitro(){
  else if(kart.bump>.18)toast('碰撞恢复中',.5);
  else pending|=BOOST;
 }
-function use(){
- if(phase!=='race'||dialog)return;
- if(!kart.slot){toast('拾取彩色道具后使用',.87);return}
- if(kart.slot==='bomb'&&!kart.track.groups.some(g=>g.s>=kart.s-1.5&&g.s<=kart.s+85&&!kart.fallen.has(g.members[0]))){
-   toast('85 米内无硬路障',.86);return;
- }
- pending|=USE;
-}
 function tap(){
- if(phase!=='race'||dialog)return;
- if(!prefs.combo){toast('可在设置中开启节拍挑战',1.05);return}
- if(qte.active)pending|=TAP;
+ if(phase==='race'&&!dialog&&prefs.combo&&qte.active)pending|=TAP;
 }
 const on=(name,...keys)=>keys.some(key=>pressed.has(key))||[...held.values()].some(n=>n.dataset.hold===name);
 function input(){
  const steer=steering.size?touchSteer:(+on('right','ArrowRight','KeyD')-on('left','ArrowLeft','KeyA'));
  return {steer,brake:on('brake','KeyS','ArrowDown'),drift:on('drift','Space')};
 }
-const keys=['ArrowLeft','ArrowRight','ArrowDown','KeyA','KeyD','KeyS','KeyR','KeyP','Space','KeyJ','KeyE','ShiftLeft','ShiftRight','Enter'];
+const keys=['ArrowLeft','ArrowRight','ArrowDown','KeyA','KeyD','KeyS','KeyR','KeyP','Space','KeyJ','ShiftLeft','ShiftRight','Enter'];
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
  const c=e.code;
@@ -437,7 +445,7 @@ window.addEventListener('keydown',e=>{
    e.preventDefault();if(!e.repeat)el('lapPick').querySelector('[data-lap-count="'+c.at(-1)+'"]').click();
    return;
  }
- if(!keys.includes(c)||!ready)return;
+ if(!keys.includes(c)||!ready||(c==='KeyJ'&&!prefs.combo))return;
  if(phase==='menu'&&document.activeElement?.tagName==='BUTTON'&&['Enter','Space'].includes(c))return;
  e.preventDefault();if(e.repeat||pressed.has(c))return;
  pressed.add(c);
@@ -448,7 +456,6 @@ window.addEventListener('keydown',e=>{
  else if(phase==='race'){
    if(c.startsWith('Shift'))nitro();
    if(c==='KeyR')pending|=RESET;
-   if(c==='KeyE')use();
    if(c==='KeyJ')tap();
  }
 });
@@ -465,7 +472,6 @@ game.addEventListener('pointerdown',e=>{
    updateSteer(e,true);
  }
  if(b.dataset.beat!==undefined)tap();
- if(b.dataset.act==='item')use();
  if(b.dataset.act==='nitro')nitro();
  b.classList.add('down');
 });
@@ -487,7 +493,7 @@ function releasePointer(e){
  if(steering.delete(e.pointerId))paintSteer();
 }
 for(let name of ['pointerup','pointercancel','lostpointercapture'])game.addEventListener(name,releasePointer);
-el('pulses').onpointerdown=e=>{if(qte.active){e.preventDefault();tap()}};
+el('pulses').onpointerdown=e=>{if(prefs.combo&&qte.active){e.preventDefault();tap()}};
 const rotated=()=>{release();dirty=true;touchMode()};
 screen.orientation?.addEventListener?.('change',rotated);
 matchMedia('(orientation: portrait)').addEventListener?.('change',rotated);

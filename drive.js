@@ -29,8 +29,10 @@ export class Drive{
    k.prefs.assist=!!(word&256);
    k.step(x,H);
    const t=(this.offset+(++this.tick))*H;
-   this.qte.tick(t);
-   if((word&TAP)&&(word&512))this.qte.hit(t);
+   const enabled=!!(word&512);
+   // Pre-update races advanced the beat tracker even while cues were hidden.
+   this.qte.tick(t,enabled||!!k.manualItems);
+   if(enabled&&(word&TAP))this.qte.hit(t);
  }
  packet(){return {offset:this.offset,tape:this.tape,steps:this.tick}}
 }

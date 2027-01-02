@@ -82,17 +82,13 @@ export function beatHUD(q,cam,car,enabled,touch,rival=null){
  }else display(el('beatText'),q.state==='bonus'?'四连！ 氮气 +1':q.reason);
 }
 export function updateHUD(k,t,prefs,ghost,champ){
- const use=el('useItem'),item=items[k.slot];
- if(use.dataset.item!==k.slot){
-    use.dataset.item=k.slot;
-    use.querySelector('use').setAttribute('href','#'+(k.slot||'crate'));
-    use.style.setProperty('--item',item?.color||'#c8ddff');
-    display(use.querySelector('span'),item?.name||'道具');
-    use.setAttribute('aria-label',item?'使用'+item.name:'使用道具');
- }
  display(el('collected'),String(k.coins));
  let status='';
- for(let name of ['shield','magnet','burst'])if(k[name]>0)status+=(status?' · ':'')+items[name].name+' '+Math.ceil(k[name])+'s';
+ for(const name of ['shield','magnet','burst']){
+   const seconds=k[name];if(seconds<=0)continue;
+   const remaining=name==='burst'?(Math.ceil(seconds*10)/10).toFixed(1):Math.ceil(seconds);
+   status+=(status?' · ':'')+items[name].name+remaining+'s';
+ }
  display(el('activePower'),status);
  const opponent=el('opponent');
  opponent.hidden=!champ;

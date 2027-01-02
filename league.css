@@ -9,12 +9,7 @@
 #loot,#opponent{display:flex;align-items:center;gap:.4em;margin-top:.61em;line-height:1;font:800 1em var(--num)}
 #loot b{color:#ffea6b}#loot svg{width:1.3em;height:1.3em}
 #activePower,#opponent{font:700 .93em var(--ui);color:#adfaff}
-#activePower{margin-left:auto;padding-left:.4em;font-variant-numeric:tabular-nums}
-#useItem{position:absolute;left:var(--left);bottom:var(--bottom);width:76px;flex-direction:column;gap:2px;font-size:14px;background:linear-gradient(155deg,#234377ed,#142457ec);border:2px solid var(--item,#c8ddff);box-shadow:0 0 0 3px #102f697a,inset 0 -4px 0 #0002}
-#useItem svg{color:var(--item,#c8ddff);height:46%;width:auto;aspect-ratio:1}
-#useItem kbd{position:absolute;right:-.54em;bottom:-.18em;background:#fff;color:#142e52}
-#useItem[data-item=""]{opacity:.69}
-#useItem:not([data-item=""]){box-shadow:0 0 0 3px #102f6955,0 0 16px var(--item),inset 0 -4px 0 #0002}
+#activePower{margin-left:auto;padding-left:.4em;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pulses{touch-action:none;pointer-events:auto}
 #qte{z-index:2}
 #meter{bottom:calc(var(--bottom) + 90px)}
@@ -29,14 +24,14 @@ body.touch #steer{bottom:var(--bottom);touch-action:none}
 #steer .circle.down{background:#91f9ff}
 #pedals [data-hold=drift]{background:linear-gradient(145deg,#5967f8ed,#352490eb);border-color:#dce9ff}
 #pedals [data-hold].down{filter:brightness(1.23);color:white}
-body.touch #brake,body.touch #useItem,body.touch [data-act=nitro]{position:absolute;width:var(--aux);bottom:calc(var(--bottom) + var(--step));font-size:max(12px,calc(var(--pad)*.202))}
+body.touch #brake,body.touch [data-act=nitro]{position:absolute;width:var(--aux);bottom:calc(var(--bottom) + var(--step));font-size:max(12px,calc(var(--pad)*.202))}
 body.touch #brake{left:calc(var(--left) + (var(--pad) - var(--aux))*.5);background:#502848cc;border-color:#ffd3e2}
-body.touch #useItem{left:calc(var(--left) + var(--step) + (var(--pad) - var(--aux))*.5)}
-body.touch #useItem kbd{display:none}
 body.touch #taps{order:2;display:flex;width:var(--pad);font-size:max(12px,calc(var(--pad)*.21))}
 body.touch #taps button{width:100%;font:inherit;font-weight:900;display:flex;flex-direction:column;gap:1px;background:linear-gradient(150deg,#06baa9,#036992);border-color:#affff5;color:white}
 body.touch #taps button.down{filter:brightness(1.2)}
 body.touch #taps button svg{height:43%}
+/* With rhythm off, the same two thumb positions control drift and nitro. */
+body.touch #taps[hidden]~[data-act=nitro]{position:static;order:2;width:var(--pad);font-size:calc(var(--pad)*.212)}
 body.touch #taps button.cue{background:#ffdf43;color:#142b59;box-shadow:0 0 0 4px #ffdb5260,0 0 16px #ffcd6b}
 body.touch [data-act=nitro]{bottom:var(--step);right:calc((var(--pad) - var(--aux))*.5)}
 body.touch #dashboard,body.touch.beating #dashboard{left:50%;top:auto;right:auto;bottom:var(--bottom);transform:translateX(-50%);font-size:clamp(11px,1.39vw,17px);pointer-events:none}
@@ -166,9 +161,8 @@ body.touch #steer{left:var(--steerX);bottom:calc(var(--bottom) + var(--rise));ga
 body.touch #steer button{width:var(--steerSize);border-radius:34%;background:linear-gradient(170deg,#1e437acc,#10234ec9);border:2px solid #e3f5ffea;box-shadow:inset 0 -5px #0017413b,inset 0 2px #fff2,0 4px 12px #06194430}
 body.touch #steer button.down{background:linear-gradient(165deg,#96fff5,#3ccff1);color:#132b54}
 body.touch #steer button svg{width:57%;height:57%}
-body.touch #useItem,body.touch #brake{bottom:calc(var(--bottom) + var(--rise) + var(--steerSize) + var(--space))}
+body.touch #brake{bottom:calc(var(--bottom) + var(--rise) + var(--steerSize) + var(--space))}
 body.touch #brake{left:calc(var(--steerX) + (var(--steerSize) - var(--aux))*.5)}
-body.touch #useItem{left:calc(var(--steerX) + var(--steerSize) + var(--space) + (var(--steerSize) - var(--aux))*.5)}
 @media(orientation:portrait){
  body.touch{--steerSize:clamp(52px,17vw,96px);--steerX:calc(var(--left) + clamp(8px,2.6vw,30px));--rise:clamp(26px,4.3dvh,46px)}
  body.touch #dashboard,body.touch.beating #dashboard{left:53%}

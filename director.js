@@ -136,6 +136,11 @@ export class Director{
      aim=lerp(target,add(hero,Z,k.car===4?-.153:-.057),qd);
      lens=mix(lens,Math.max(.343,.446/aspect),qd);dy*=1-qd;
    }
-   return camera(eye,aim,lens,aspect,dx,dy,roll,508);
+   // The starting arch can cross the chase lens as the first bomb goes off.
+   // Trim only the foreground behind the kart while passing under the crossbar.
+   const gap=distance-s;
+   const arch=phase==='race'?smooth(7.5,4.5,gap)*smooth(-5,-2,gap):0;
+   const near=mix(.139,Math.min(4.2,(eye[2]-ground)*.91/Math.max(1,lens+.2)),arch);
+   return camera(eye,aim,lens,aspect,dx,dy,roll,508,near);
  }
 }

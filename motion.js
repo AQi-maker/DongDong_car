@@ -199,7 +199,7 @@ export class Kart{
   this.shake*=Math.exp(-7.2*dt);this.shock*=Math.exp(-10*dt);
   let steer=clamp(+cmd.steer||0,-1,1),brake=!!cmd.brake;
   if(cmd.reset)this.recoverKart();
-  if(cmd.item)this.useItem();
+  if(this.manualItems&&cmd.item)this.useItem();
   if(cmd.boost)this.nitro();
   let p=track.at(this.s),v=this.v;
   let ramp=track.ramp(this.s);

@@ -33,11 +33,11 @@ export function pivot(axis,theta,centre){
 function toColumns(a,b,c,d){
  return new Float32Array([a[0],b[0],c[0],d[0],a[1],b[1],c[1],d[1],a[2],b[2],c[2],d[2],a[3],b[3],c[3],d[3]]);
 }
-export function camera(eye,aim,tanY,aspect,offset=0,vertical=0,roll=0,far=265){
+export function camera(eye,aim,tanY,aspect,offset=0,vertical=0,roll=0,far=265,near=.139){
  const f=unit(sub(aim,eye)),east=unit(cross(f,Z)),up=cross(east,f);
  const x=add(mul(east,Math.cos(roll)),up,Math.sin(roll)),y=cross(x,f);
  const tanX=tanY*aspect;
- const row=(v,n=0)=>[...v,n-dot(v,eye)],near=.139;
+ const row=(v,n=0)=>[...v,n-dot(v,eye)];
  const matrix=toColumns(row(add(mul(x,1/tanX),f,offset)),row(add(mul(y,1/tanY),f,vertical)),row(mul(f,(far+near)/(far-near)),-2*far*near/(far-near)),row(f));
  return {eye,f,x,y,tanX,tanY,offset,vertical,matrix,far};
 }

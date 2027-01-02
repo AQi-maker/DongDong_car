@@ -1,6 +1,6 @@
 // Model data is shared by the showroom, the live kart and the server replay.
 // VERSION scopes saved games and records. RULES distinguishes the current input/garage protocol.
-export const VERSION='sky-6',RULES='grip-2';
+export const VERSION='sky-6',RULES='auto-3';
 export const engineBase=Object.freeze({speed:35.2,launch:14.9,grip:24.8,nitro:48.8,burst:58.8});
 // Each power mode has a separate speed ceiling (km/h) and thrust curve. The two boost
 // acceleration figures are measured on level ground at 100 km/h, in m/s² after drag.
@@ -120,7 +120,7 @@ export function circuitProps(track){
      let u=lane(x,slot%3===2?-.68:slot%3===1?.61:0);
      if(u===null||pickups.some(p=>Math.abs(p.s-x)<3.24))continue;
      let kind=order[slot++%order.length];
-     // Avoid wasting a one-item slot on an empty bridge or a last-instant bomb.
+     // Put bombs within immediate range of a barrier.
      if(kind==='bomb'&&!groups.some(g=>g.s>x+13&&g.s<=x+81))kind=slot%8===1?'shield':'magnet';
      put(x,u,kind);break;
    }
@@ -145,7 +145,12 @@ export function pickup(k){
    if(mag?ds*ds+du*du>13**2:Math.abs(ds)>1.57||Math.abs(du)>(coin?1.4:1.66))continue;
    k.taken.add(p.i);
    if(coin){k.coins++;k.event('coin',p)}
-   else{k.slot=p.kind;k.itemCount++;k.event('pickup',p)}
+   else{
+     k.itemCount++;
+     k.event('pickup',p);
+     if(k.manualItems)k.slot=p.kind; // For replay of a verified pre-update race only.
+     else activate(k,p.kind);
+   }
  }
 }
 export function breakGroup(k,g,bomb=false){
@@ -158,12 +163,20 @@ export function breakGroup(k,g,bomb=false){
  return true;
 }
 export function useItem(k){
- if(!k.slot||k.done)return false;
- const what=k.slot;
+ if(!k.slot||k.done||!activate(k,k.slot))return false;
+ k.slot='';return true;
+}
+function activate(k,what){
  if(what==='bomb'){
    const ahead=k.track.groups.filter(g=>g.s>=k.s-1.5&&g.s<=k.s+85&&!k.fallen.has(g.members[0]));
-   if(!ahead.length)return false;
-   const target=ahead[0];
+   // If a previous bomb removed the stack, clear the nearest remaining cone.
+   let target=ahead[0];
+   if(!target){
+     if(k.manualItems)return false;
+     const cone=k.track.obstacles.find(([s,,,,type],i)=>!type&&s>=k.s&&s<=k.s+85&&!k.fallen.has(i));
+     if(!cone){k.event('clearRoad');return true}
+     target={s:cone[0]};
+   }
    for(const g of ahead)if(g.s-target.s<15)breakGroup(k,g,true);
    for(const [i,[s,u,,,type]] of k.track.obstacles.entries()){
      if(!type&&s>=k.s-1&&Math.abs(s-target.s)<8&&!k.fallen.has(i))
@@ -171,5 +184,5 @@ export function useItem(k){
    }
    k.blast={at:k.clock,s:target.s};
  }else k[what]=items[what].seconds;
- k.slot='';k.event(what);return true;
+ k.event(what);return true;
 }

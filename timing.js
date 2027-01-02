@@ -18,8 +18,13 @@ export class Combo{
  generate(){
    this.n=0;this.state='ask';this.onBeat('ask');
  }
- tick(t){
+ tick(t,enabled=true){
    this.t=t;
+   if(!enabled){
+     // Re-enable on a fresh musical phrase without carrying a partial streak.
+     this.state='off';this.n=0;this.at=null;this.lastTap=-10;this.feedback=0;
+     return;
+   }
    if(this.k.done){this.state='off';return}
    if(!this.k.started)return;
    if(this.at===null)this.at=4*Math.ceil((this.t+3.74)/2);
